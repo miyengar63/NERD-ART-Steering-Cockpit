@@ -138,6 +138,12 @@ function peekIn(d){
   else rows=d.peek.map(function(p){return['<span>'+esc(p[0])+'</span>','<b'+(p[2]?' style="color:var(--'+(p[2]==='bad'?'bad-ink':p[2]==='warn'?'warn-ink':'good-ink')+')"':'')+'>'+esc(p[1])+'</b>']});
   return '<div class="peek-in"><div class="ph">Quick look</div>'+rows.map(function(r){return '<div class="pk">'+r[0]+r[1]+'</div>'}).join('')+'<div class="pk-foot"><span>→</span>'+(d.team?'Open team performance dashboard':'Open full view')+'</div></div>';
 }
+function actionFor(d){
+  if(d.tone==='good')return '';
+  var actions={'value-strategy':'Prioritize work for uncovered key results','pipeline-outlook':'Accelerate refinement and discovery for next PI','team-performance':'Review off-target team indicators'};
+  var message=d.decision?d.decision.t:(actions[d.id]||'Review corrective action');
+  return '<div class="action-strip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3L2 21h20L12 3zM12 9v5m0 3v1"/></svg><span><strong>'+(d.tone==='bad'?'Priority action':'Management action')+'</strong>'+esc(message)+'</span></div>';
+}
 function cockpit(){
   var cnt={good:0,warn:0,bad:0};DIMS.forEach(function(d){cnt[d.tone]++});
   var cards=DIMS.map(function(d){
@@ -145,17 +151,13 @@ function cockpit(){
     return '<a class="dim t-'+d.tone+'" href="#'+d.id+'" data-id="'+d.id+'" aria-label="'+esc(d.name+': '+d.big+', '+d.label+'. '+d.foot+'. Status '+d.chip+'. Open details')+'">'+
       '<div class="face"><div class="dim-head">'+icon(d.id)+'<h2>'+esc(d.name)+'</h2><span class="st">'+d.chip+'</span></div>'+
       '<div class="dim-mid"><div class="big">'+esc(d.big)+'</div><div class="lab">'+esc(d.label)+'</div></div>'+
-      '<div class="dim-foot"><span>'+esc(d.foot)+'</span>'+sp+'</div></div>'+peekIn(d)+'</a>';
+      '<div class="dim-foot"><span>'+esc(d.foot)+'</span>'+sp+'</div>'+actionFor(d)+'</div>'+peekIn(d)+'</a>';
   }).join('');
-  var attention=DIMS.filter(function(d){return d.tone==='bad'||d.tone==='warn'}).sort(function(a,b){return (a.tone==='bad'?0:1)-(b.tone==='bad'?0:1)});
-  var decs=attention.map(function(d){var reason=d.decision?d.decision.t:d.label+': '+d.big+' · '+d.foot;return '<li><button type="button" class="attention-item '+d.tone+'" data-link="'+d.id+'" aria-label="Highlight '+esc(d.name)+'"><i aria-hidden="true"></i><span><strong>'+esc(d.name)+'</strong><small>'+esc(reason)+'</small></span><em>'+ (d.tone==='bad'?'Critical':'Watch')+'</em></button></li>'}).join('');
-  if(!decs)decs='<li class="attention-clear">All dimensions on track</li>';
 
   return '<header class="hero"><div class="crumbs">NERD ART / Product Management / Working proposal</div><h1>Executive Steering Cockpit</h1>'+
-   /*'<p class="lede">Illustrative ART Sync start screen: six dimensions, visible trends and explicit management attention.<span class="tag-ill">Illustrative data</span></p>'+*/
-   '<div class="health" aria-label="Overall status"><span class="hp g"><i></i>'+cnt.good+' on track</span><span class="hp w"><i></i>'+cnt.warn+' to watch</span><span class="hp b"><i></i>'+cnt.bad+' off track</span></div></header>'+
+   '<p class="lede">Illustrative ART Sync start screen: six dimensions, visible trends and explicit management attention.<span class="tag-ill">Illustrative data</span></p>'+
+   '<div class="health" aria-label="Overall status"><button type="button" class="hp g" data-tone="good" aria-pressed="false"><i></i>'+cnt.good+' on track</button><button type="button" class="hp w" data-tone="warn" aria-pressed="false"><i></i>'+cnt.warn+' to watch</button><button type="button" class="hp b" data-tone="bad" aria-pressed="false"><i></i>'+cnt.bad+' off track</button></div></header>'+
    '<section class="grid" aria-label="Six steering dimensions">'+cards+'</section>'+
-   '<section class="band" aria-labelledby="att"><h3 id="att">Management attention <span>/ '+cnt.bad+' critical · '+cnt.warn+' watch</span></h3><ol class="decs" style="list-style:none">'+decs+'</ol></section>'+
    '<p class="hint">Hover a tile to peek inside. Click it, or press Enter, to open the details. </p>';
 }
 
@@ -298,7 +300,7 @@ function closeAnim(done){
   Promise.all(anims.map(function(a){return a.finished})).then(function(){if(t===tok){cancelAll();done()}},function(){});
 }
 function finishClose(){drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');document.body.style.overflow='';anims=[];
-  var c=cardOf(lastId);if(c)c.focus({preventScroll:true});lastId=null}
+  var c=cardOf(lastId);if(c){c.classList.add('peek-reset');c.focus({preventScroll:true});}lastId=null}
 function route(){
   hidePeek();
   var id=(location.hash||'').replace('#',''),d=byId(id);
@@ -315,22 +317,30 @@ function route(){
     if(h)h.focus({preventScroll:true});
   }else{
     document.title='Executive Steering Cockpit';
-    if(isOpen){isOpen=false;setMode(false);closeAnim(finishClose)}
+    if(isOpen){app.querySelectorAll('.dim').forEach(function(c){c.classList.add('peek-reset')});isOpen=false;setMode(false);closeAnim(finishClose)}
   }
 }
 window.addEventListener('hashchange',route);
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&byId((location.hash||'').replace('#',''))){location.hash='cockpit'}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&byId((location.hash||'').replace('#',''))){e.preventDefault();location.hash='cockpit'}else if(e.key==='Tab'&&!isOpen){app.querySelectorAll('.peek-reset').forEach(function(c){c.classList.remove('peek-reset')})}});
 
 
-/* Attention items highlight only; never navigate. */
-var attentionTimer;
-function clearAttention(){app.querySelectorAll('.attention-glow').forEach(function(c){c.classList.remove('attention-glow')})}
-function highlightAttention(item,scroll){clearTimeout(attentionTimer);clearAttention();var c=cardOf(item.getAttribute('data-link'));if(!c)return;c.classList.add('attention-glow');if(scroll){c.scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'});attentionTimer=setTimeout(clearAttention,3000)}}
-app.addEventListener('mouseover',function(e){var l=e.target.closest('.attention-item');if(l&&!l.contains(e.relatedTarget))highlightAttention(l,false)});
-app.addEventListener('mouseout',function(e){var l=e.target.closest('.attention-item');if(l&&!l.contains(e.relatedTarget))clearAttention()});
-app.addEventListener('focusin',function(e){var l=e.target.closest('.attention-item');if(l)highlightAttention(l,false)});
-app.addEventListener('focusout',function(e){if(e.target.closest('.attention-item'))clearAttention()});
-app.addEventListener('click',function(e){var l=e.target.closest('.attention-item');if(l)highlightAttention(l,true)});
+// Mouse interaction must not reactivate the keyboard-restored Quick Look.
+app.addEventListener('pointermove',function(e){
+  if(isOpen||drawer.classList.contains('open'))return;
+  app.classList.add('pointer-mode');
+  var c=e.target.closest('.dim');
+  if(c)c.classList.remove('peek-reset');
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Tab'&&!isOpen&&!drawer.classList.contains('open'))app.classList.remove('pointer-mode');
+});
+/* Header status controls highlight matching cards without navigation. */
+app.addEventListener('click',function(e){
+ var button=e.target.closest('button[data-tone]');if(!button)return;
+ var active=button.getAttribute('aria-pressed')!=='true',tone=button.dataset.tone;
+ app.querySelectorAll('button[data-tone]').forEach(function(b){b.setAttribute('aria-pressed',String(active&&b===button))});
+ app.querySelectorAll('.dim').forEach(function(c){c.classList.toggle('attention-glow',active&&c.classList.contains('t-'+tone))});
+});
 
 document.addEventListener('click',function(e){
   var u=e.target.closest&&e.target.closest('[data-tpuc]'),s=e.target.closest&&e.target.closest('[data-tpsp]');
