@@ -1,0 +1,343 @@
+import './styles.css';
+
+(function(){
+'use strict';
+/* ---------------- data ---------------- */
+var PI='26.4';
+var TARGETS={cycle:6.0,ratio:20,pred:85};
+var MOCK={
+ 'Shift Planning':{'Sprint 1':{s:[5,7,6,4,8,6],c:24,d:20,i:18,u:4},'Sprint 2':{s:[6,5,9,7,6,5],c:22,d:25,i:8,u:13},'Sprint 3':{s:[4,6,5,7,8,6],c:20,d:20,i:14,u:4},'Sprint 4':{s:[5,4,6,7,5,8],c:25,d:22,i:6,u:10}},
+ 'FEPLAS KPI Dashboard':{'Sprint 1':{s:[4,5,7,6,5],c:18,d:16,i:12,u:2},'Sprint 2':{s:[5,6,4,8,5],c:20,d:23,i:5,u:9},'Sprint 3':{s:[3,5,6,5,7],c:21,d:19,i:13,u:2},'Sprint 4':{s:[4,5,5,6,4],c:22,d:24,i:4,u:8}},
+ 'Validation Portal':{'Sprint 1':{s:[7,8,6,9,7],c:16,d:13,i:15,u:5},'Sprint 2':{s:[6,7,8,5,6],c:18,d:21,i:6,u:11},'Sprint 3':{s:[5,6,7,8,6],c:19,d:19,i:12,u:3},'Sprint 4':{s:[6,5,7,6,8],c:20,d:18,i:5,u:9}}
+};
+var UCS=Object.keys(MOCK),SPR=['Sprint 1','Sprint 2','Sprint 3','Sprint 4'],OV='overview';
+var sum=function(a,f){return a.reduce(function(x,y){return x+f(y)},0)};
+var fmt=function(v,d){d=d||0;return v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+
+function rowsFor(uc){
+  var names=uc===OV?UCS:[uc];
+  return SPR.map(function(sp){
+    var p=names.map(function(n){return MOCK[n][sp]}),stories=p.reduce(function(a,x){return a.concat(x.s)},[]);
+    return{sprint:sp,cycle:stories.length?sum(stories,function(x){return x})/stories.length:0,n:stories.length,c:sum(p,function(x){return x.c}),d:sum(p,function(x){return x.d}),i:sum(p,function(x){return x.i}),u:sum(p,function(x){return x.u})};
+  });
+}
+var KPI=[
+ {k:'cycle',label:'Cycle time',better:'lower',target:TARGETS.cycle,unit:'days',dec:1,per:function(r){return r.cycle},agg:function(rs){var n=sum(rs,function(r){return r.n});return n?sum(rs,function(r){return r.cycle*r.n})/n:0}},
+ {k:'ratio',label:'UAT / INT defect ratio',better:'lower',target:TARGETS.ratio,unit:'%',dec:1,per:function(r){return r.i?r.u/r.i*100:0},agg:function(rs){var i=sum(rs,function(r){return r.i});return i?sum(rs,function(r){return r.u})/i*100:0}},
+ {k:'pred',label:'Sprint predictability',better:'higher',target:TARGETS.pred,unit:'%',dec:0,per:function(r){return r.c?r.d/r.c*100:0},agg:function(rs){var c=sum(rs,function(r){return r.c});return c?sum(rs,function(r){return r.d})/c*100:0}}
+];
+var meets=function(k,v){var s=Number(v.toFixed(k.dec));return k.better==='lower'?s<=k.target:s>=k.target};
+
+/* Six dimensions. Values on the cards are taken from the working proposal; the rest is illustrative. */
+var PIS=['25.3','25.4','26.1','26.2','26.3','26.4'];
+var DIMS=[
+ {id:'value-strategy',name:'Value & Strategy',big:'70%',label:'KR coverage',foot:'Target 90%',tone:'warn',chip:'Watch',
+  spark:[52,58,62,66,69,70],
+  peek:[['Objectives under 65% coverage','2 of 4','bad'],['Gap to target','20 pts','warn'],['Best covered','Modernize planning core']],
+  trend:{labels:PIS,values:[52,58,62,66,69,70],target:90,unit:'%',title:'KR coverage by PI',sub:'Share of key results with committed work'},
+  list:{title:'Coverage by objective',sub:'Target 90% each',rows:[
+    {n:'Modernize planning core',v:85,t:90},{n:'Shift automation',v:72,t:90},{n:'Customer onboarding',v:64,t:90},{n:'Data platform',v:58,t:90}],unit:'%'},
+  insights:['Two objectives are below 65% key-result coverage.','Both depend on candidates that are not yet ready for next-PI planning (see Pipeline & Outlook).']},
+ {id:'delivery',name:'Delivery',big:'24 / 28',label:'PI-end forecast',foot:'4 baseline items at risk',tone:'warn',chip:'At risk',
+  spark:[27,26,25,24],
+  peek:[['Baseline items','28'],['Forecast at PI end','24','warn'],['At risk','4 items','bad']],
+  trend:{labels:['S1','S2','S3','S4'],values:[27,26,25,24],target:28,unit:'',title:'Forecast at PI end, by sprint',sub:'Baseline items expected to be done (baseline: 28)'},
+  list:{title:'Baseline items at risk',sub:'Four items drive the gap',rows:[
+    {n:'Roster optimizer v2',note:'Depends on the data platform release',chip:'At risk',tone:'bad'},
+    {n:'Shift swap workflow',note:'Scope not final',chip:'At risk',tone:'bad'},
+    {n:'FEPLAS export',note:'Capacity gap in sprint 4',chip:'Watch',tone:'warn'},
+    {n:'Validation rules engine',note:'Vendor delivery slipped',chip:'At risk',tone:'bad'}]},
+  insights:['The forecast fell by one item in every sprint.','Three of the four items are blocked by an upstream dependency, not by team capacity.'],
+  decision:{n:'01',t:'Decide scope of four at-risk baseline items'}},
+ {id:'team-performance',name:'Team Performance',big:'STABLE',label:'Throughput trend',foot:'Team-local trend',tone:'good',chip:'Stable',team:true,
+  spark:null,peek:null},
+ {id:'investment',name:'Investment',big:'20%',label:'Modernization share',foot:'Review capacity mix',tone:'warn',chip:'Watch',
+  spark:[12,14,15,18,19,20],
+  peek:[['Modernization share','20%','warn'],['Illustrative target','30%'],['Largest share','Features · 52%']],
+  trend:{labels:PIS,values:[12,14,15,18,19,20],target:30,unit:'%',title:'Modernization share by PI',sub:'Share of ART capacity (illustrative target 30%)'},
+  list:{title:'Capacity mix, PI 26.4',sub:'Share of planned capacity',rows:[
+    {n:'Features',v:52},{n:'Modernization',v:20,t:30},{n:'Technical debt',v:13},{n:'Run & maintenance',v:15}],unit:'%'},
+  insights:['Modernization has grown every PI but is still 10 points under the illustrative target.','Feature work takes more than half of capacity.'],
+  decision:{n:'02',t:'Review modernization capacity'}},
+ {id:'pipeline-outlook',name:'Pipeline & Outlook',big:'66%',label:'Next PI readiness',foot:'21 / 32 candidates',tone:'warn',chip:'Watch',
+  spark:[38,44,50,56,61,66],
+  peek:[['Ready for planning','21 of 32','good'],['Need refinement','7','warn'],['Need discovery','4','bad']],
+  trend:{labels:['W-5','W-4','W-3','W-2','W-1','Now'],values:[38,44,50,56,61,66],target:80,unit:'%',title:'Next-PI readiness, last six weeks',sub:'Candidates refined and estimated (illustrative target 80%)'},
+  list:{title:'Candidates by readiness',sub:'32 candidates for the next PI',rows:[
+    {n:'Ready for planning',v:21,t:null,max:32,tone:'good'},{n:'Needs refinement',v:7,max:32,tone:'warn'},{n:'Needs discovery',v:4,max:32,tone:'bad'}],unit:''},
+  insights:['Readiness is rising by about five points a week.','At this pace the illustrative 80% mark is reached about three weeks from now.']},
+ {id:'product-success',name:'Product Success',big:'68%',label:'User adoption',foot:'Target 85%',tone:'bad',chip:'Off track',
+  spark:[52,56,60,63,66,68],
+  peek:[['Adoption','68%','bad'],['Gap to target','17 pts','bad'],['Lowest','Validation Portal · 59%']],
+  trend:{labels:PIS,values:[52,56,60,63,66,68],target:85,unit:'%',title:'User adoption by PI',sub:'Active users of released features'},
+  list:{title:'Adoption by use case',sub:'Target 85% each',rows:[
+    {n:'Shift Planning',v:74,t:85},{n:'FEPLAS KPI Dashboard',v:71,t:85},{n:'Validation Portal',v:59,t:85}],unit:'%'},
+  insights:['Adoption improves every PI, but at the current pace the target is not reached this year.','Validation Portal is 26 points under target.'],
+  decision:{n:'03',t:'Address adoption gap'}}
+];
+var byId=function(id){return DIMS.filter(function(d){return d.id===id})[0]};
+
+/* team performance numbers used on the cockpit */
+function teamKpis(){var rs=rowsFor(OV);return KPI.map(function(k){var v=k.agg(rs);return{k:k,v:v,ok:meets(k,v)}})}
+function teamThroughput(){return rowsFor(OV).map(function(r){return r.d})}
+
+/* ---------------- small svg helpers ---------------- */
+function spark(vals,tone,w,h){
+  w=w||84;h=h||26;var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals),r=(max-min)||1;
+  var pts=vals.map(function(v,i){return[3+i*(w-6)/(vals.length-1),h-4-(v-min)/r*(h-8)]});
+  var last=pts[pts.length-1];
+  return '<svg class="spark" viewBox="0 0 '+w+' '+h+'" aria-hidden="true"><polyline points="'+pts.map(function(p){return p.join(',')}).join(' ')+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/><circle cx="'+last[0]+'" cy="'+last[1]+'" r="3.2" fill="var(--'+tone+')"/></svg>';
+}
+function kspark(vals,hi){
+  var w=96,h=34,min=Math.min.apply(null,vals),max=Math.max.apply(null,vals),r=(max-min)||1;
+  var pts=vals.map(function(v,i){return[4+i*(w-8)/(vals.length-1),h-5-(v-min)/r*(h-10)]});
+  return '<svg class="kspark" viewBox="0 0 '+w+' '+h+'" aria-hidden="true"><polyline points="'+pts.map(function(p){return p.join(',')}).join(' ')+'" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>'+pts.map(function(p,i){return '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(i===hi?3.6:2)+'" fill="'+(i===hi?'var(--accent)':'var(--card)')+'" stroke="var(--accent)" stroke-width="1.5"/>'}).join('')+'</svg>';
+}
+/* one chart builder: line with target, or grouped bars with per-bar colours and value labels */
+function chart(o){
+  var W=360,H=210,L=34,R=8,T=18,B=28,pw=W-L-R,ph=H-T-B,labels=o.labels,n=labels.length;
+  var all=[].concat.apply([],o.series.map(function(s){return s.v})).concat(o.target!=null?[o.target]:[]);
+  var max=Math.max.apply(null,all),min=0,ticks=4,sel=o.sel==null?-1:o.sel;
+  if(o.type==='line'){var step=o.step||.5;min=Math.floor((Math.min.apply(null,all)-step*.6)/step)*step;max=Math.ceil((Math.max.apply(null,all)+step*.6)/step)*step;ticks=Math.round((max-min)/step);if(ticks>6){var s2=Math.ceil((max-min)/5/5)*5||1;min=Math.floor(min/s2)*s2;max=Math.ceil(max/s2)*s2;ticks=Math.round((max-min)/s2)}}
+  else{var st=max>40?20:max>20?10:5;max=Math.max(st,Math.ceil(max/st)*st);ticks=max/st}
+  var y=function(v){return T+ph-(v-min)/(max-min)*ph},band=pw/n,f=o.fmt||function(v){return Math.round(v)};
+  var out='<svg class="ch" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria||'chart')+'">';
+  for(var i=0;i<=ticks;i++){var v=min+(max-min)*i/ticks;out+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(L-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+f(v)+'</text>'}
+  labels.forEach(function(l,i){out+='<text class="'+(sel===i?'sel':'')+'" x="'+(L+band*i+band/2)+'" y="'+(H-8)+'" text-anchor="middle">'+esc(String(l).replace('Sprint ','S'))+'</text>'});
+  if(o.type==='line'){
+    var pts=o.series[0].v.map(function(v,i){return[L+band*i+band/2,y(v)]});
+    out+='<defs><linearGradient id="g'+(o.gid||'a')+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".22"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs><path d="M'+pts[0][0]+','+y(min)+' L'+pts.map(function(p){return p.join(',')}).join(' L')+' L'+pts[n-1][0]+','+y(min)+' Z" fill="url(#g'+(o.gid||'a')+')"/>';
+    if(o.target!=null)out+='<line class="tgt" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(o.target)+'" y2="'+y(o.target)+'"/>';
+    out+='<polyline points="'+pts.map(function(p){return p.join(',')}).join(' ')+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>';
+    pts.forEach(function(p,i){var on=o.emph==='last'?i===n-1:(sel===i);out+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(on?6:3.5)+'" fill="'+(on?'var(--accent)':'var(--card)')+'" stroke="var(--accent)" stroke-width="2"/>';
+      if(on||sel<0)out+='<text class="sel" x="'+p[0]+'" y="'+(p[1]-12)+'" text-anchor="middle" stroke="var(--card)" stroke-width="4" paint-order="stroke">'+f(o.series[0].v[i])+'</text>'});
+  }else{
+    var m=o.series.length,bw=Math.min(24,(band-14)/m);
+    o.series.forEach(function(s,si){s.v.forEach(function(v,i){
+      var x=L+band*i+band/2-(m*bw+(m-1)*3)/2+si*(bw+3),on=sel<0||sel===i,col=s.colors?s.colors[i]:s.color;
+      out+='<rect x="'+x+'" y="'+y(v)+'" width="'+bw+'" height="'+Math.max(0,y(0)-y(v))+'" rx="4" fill="'+col+'" opacity="'+(on?1:.3)+'"/><text class="sel" x="'+(x+bw/2)+'" y="'+(y(v)-5)+'" text-anchor="middle" opacity="'+(on?1:.3)+'">'+v+'</text>'})});
+  }
+  return out+'</svg>';
+}
+function statusOf(v,t){var r=v/t;return r>=1?'good':r>=.8?'warn':'bad'}
+
+/* ---------------- cockpit ---------------- */
+var ICONS={
+ 'value-strategy':'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+ 'delivery':'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+ 'team-performance':'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.4c2 .7 3.5 2.4 3.5 5.6"/>',
+ 'investment':'<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1 1 9 3.5"/>',
+ 'pipeline-outlook':'<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/>',
+ 'product-success':'<circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2M9 9.5h.01M15 9.5h.01"/>'};
+var icon=function(id,cls){return '<span class="ic '+(cls||'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[id]+'</svg></span>'};
+
+function peekIn(d){
+  var rows;
+  if(d.team){rows=teamKpis().map(function(x){return['<span>'+x.k.label+'</span>','<b>'+fmt(x.v,x.k.dec)+(x.k.unit==='%'?'%':' d')+' <span class="st" style="margin-left:6px;--tc:var(--'+(x.ok?'good':'warn')+')">'+(x.ok?'On target':'Off target')+'</span></b>']})}
+  else rows=d.peek.map(function(p){return['<span>'+esc(p[0])+'</span>','<b'+(p[2]?' style="color:var(--'+(p[2]==='bad'?'bad-ink':p[2]==='warn'?'warn-ink':'good-ink')+')"':'')+'>'+esc(p[1])+'</b>']});
+  return '<div class="peek-in"><div class="ph">Quick look</div>'+rows.map(function(r){return '<div class="pk">'+r[0]+r[1]+'</div>'}).join('')+'<div class="pk-foot"><span>→</span>'+(d.team?'Open team performance dashboard':'Open full view')+'</div></div>';
+}
+function cockpit(){
+  var cnt={good:0,warn:0,bad:0};DIMS.forEach(function(d){cnt[d.tone]++});
+  var cards=DIMS.map(function(d){
+    var sp=d.team?spark(teamThroughput(),d.tone):spark(d.spark,d.tone);
+    return '<a class="dim t-'+d.tone+'" href="#'+d.id+'" data-id="'+d.id+'" aria-label="'+esc(d.name+': '+d.big+', '+d.label+'. '+d.foot+'. Status '+d.chip+'. Open details')+'">'+
+      '<div class="face"><div class="dim-head">'+icon(d.id)+'<h2>'+esc(d.name)+'</h2><span class="st">'+d.chip+'</span></div>'+
+      '<div class="dim-mid"><div class="big">'+esc(d.big)+'</div><div class="lab">'+esc(d.label)+'</div></div>'+
+      '<div class="dim-foot"><span>'+esc(d.foot)+'</span>'+sp+'</div></div>'+peekIn(d)+'</a>';
+  }).join('');
+  var decs=DIMS.filter(function(d){return d.decision}).map(function(d){return '<li><a href="#'+d.id+'" data-link="'+d.id+'"><b>'+d.decision.n+'</b><span>'+esc(d.decision.t)+'</span><i aria-hidden="true">→</i></a></li>'}).join('');
+  return '<header class="hero"><div class="crumbs">NERD ART / Product Management / Working proposal</div><h1>Executive Steering Cockpit</h1>'+
+   '<p class="lede">Illustrative ART Sync start screen: six dimensions, visible trends and explicit management attention.<span class="tag-ill">Illustrative data</span></p>'+
+   '<div class="health" aria-label="Overall status"><span class="hp g"><i></i>'+cnt.good+' on track</span><span class="hp w"><i></i>'+cnt.warn+' to watch</span><span class="hp b"><i></i>'+cnt.bad+' off track</span></div></header>'+
+   '<section class="grid" aria-label="Six steering dimensions">'+cards+'</section>'+
+   '<section class="band" aria-labelledby="att"><h3 id="att">Management attention <span>/ Decisions required</span></h3><ol class="decs" style="list-style:none">'+decs+'</ol></section>'+
+   '<p class="hint">Hover a tile to peek inside. Click it, or press Enter, to open the details. </p>';
+}
+
+/* ---------------- slide-over shell ---------------- */
+function shell(d,body){
+  var chips=DIMS.map(function(x){return '<a class="chip'+(x.id===d.id?' on':'')+'" href="#'+x.id+'"'+(x.id===d.id?' aria-current="page"':'')+'><span class="sq '+x.tone+'"></span>'+esc(x.name)+'</a>'}).join('');
+  return '<a class="scrim" href="#cockpit" aria-label="Close details" tabindex="-1"></a><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vh">'+
+   '<div class="sheet-top"><nav class="switch" aria-label="Jump to another dimension">'+chips+'</nav><a class="x" href="#cockpit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Close</a></div>'+
+   '<div class="sbody" style="--tc:var(--'+d.tone+')"><div class="dhead">'+icon(d.id)+'<h1 tabindex="-1" id="vh">'+esc(d.name)+'</h1><span class="st">'+d.chip+'</span></div>'+body+
+   '<p class="foot">Illustrative data for the working proposal. Team Performance shows the current ART KPI dashboard.</p></div></div>';
+}
+
+/* ---------------- generic drill-down ---------------- */
+function generic(d){
+  var t=d.trend,vals=t.values,last=vals[vals.length-1],prev=vals[vals.length-2],diff=last-prev,u=t.unit;
+  var better=t.target!=null&&last<=t.target?true:true;
+  var stats='<div class="stats"><div class="card stat"><small>'+esc(d.label)+'</small><strong class="'+d.tone+'">'+esc(d.big)+'</strong><em>'+esc(d.foot)+'</em></div>'+
+    '<div class="card stat"><small>Target</small><strong>'+fmt(t.target)+u+'</strong><em>Gap '+fmt(Math.abs(t.target-last))+(u==='%'?' pts':' items')+'</em></div>'+
+    '<div class="card stat"><small>Change vs previous period</small><strong>'+(diff>=0?'▲ ':'▼ ')+fmt(Math.abs(diff))+(u==='%'?' pts':'')+'</strong><em>'+esc(t.labels[t.labels.length-2])+' → '+esc(t.labels[t.labels.length-1])+'</em></div></div>';
+  var trend='<article class="card panel"><h3>'+esc(t.title)+'</h3><p class="sub">'+esc(t.sub)+'</p><div class="lg"><span><i style="background:var(--accent)"></i>'+esc(d.label)+'</span><span><span class="tl"></span>Target '+fmt(t.target)+u+'</span></div>'+
+    chart({type:'line',labels:t.labels,series:[{v:vals}],target:t.target,emph:'last',gid:d.id,step:u==='%'?10:1,fmt:function(v){return fmt(v)+(u==='%'?'%':'')},aria:t.title})+'</article>';
+  var L=d.list,rows=L.rows.map(function(r){
+    var tone=r.tone||(r.v!=null&&r.t?statusOf(r.v,r.t):r.v!=null?'none':'none'),max=r.max||100,pct=r.v!=null?Math.min(100,r.v/max*100):0;
+    var right=r.chip?'<span class="st '+r.tone+'" style="--tc:var(--'+r.tone+')">'+r.chip+'</span>':'<span class="val">'+fmt(r.v)+(L.unit||'')+(r.max?' / '+r.max:'')+'</span>';
+    var mark=r.t?'<u style="left:'+Math.min(100,r.t/max*100)+'%" title="Target"></u>':'';
+    return '<div class="row"><span class="nm">'+esc(r.n)+'</span>'+right+(r.note?'<span class="nt">'+esc(r.note)+'</span>':'')+(r.v!=null?'<div class="meter" aria-hidden="true"><i class="'+tone+'" style="width:'+pct+'%"></i>'+mark+'</div>':'')+'</div>';
+  }).join('');
+  var list='<article class="card panel"><h3>'+esc(L.title)+'</h3><p class="sub">'+esc(L.sub)+'</p><div class="rows">'+rows+'</div></article>';
+  var ins='<article class="card panel" style="margin-top:16px"><h3>What stands out</h3><ul class="ins">'+d.insights.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></article>';
+  var dec=d.decision?'<div class="decision"><div><small>Decision required · '+d.decision.n+'</small><strong>'+esc(d.decision.t)+'</strong></div><span>Raise at the next ART Sync</span></div>':'';
+  return stats+'<div class="two">'+trend+list+'</div>'+ins+dec;
+}
+
+/* ---------------- team performance = the current dashboard ---------------- */
+var tp={uc:OV,sprint:'all'};
+function teamBody(){
+  var rows=rowsFor(tp.uc),idx=tp.sprint==='all'?-1:SPR.indexOf(tp.sprint),scope=idx<0?rows:[rows[idx]];
+  var ucs=[OV].concat(UCS);
+  var tabs='<div class="tabs" role="tablist" aria-label="Use case">'+ucs.map(function(u){
+    var rs=rowsFor(u),n=KPI.filter(function(k){return meets(k,k.agg(rs))}).length,tone=n===3?'good':n===2?'warn':'bad';
+    return '<button role="tab" aria-selected="'+(tp.uc===u)+'" class="'+(tp.uc===u?'on':'')+'" data-tpuc="'+esc(u)+'"><span class="dot '+tone+'" title="'+n+' of 3 KPIs on target"></span>'+(u===OV?'ART overview':esc(u))+'</button>'}).join('')+'</div>';
+  var seg='<div class="tp-bar"><span class="chip" style="cursor:default">PI '+PI+'</span><div class="seg" role="radiogroup" aria-label="Sprint">'+['all'].concat(SPR).map(function(s){return '<button role="radio" aria-checked="'+(tp.sprint===s)+'" class="'+(tp.sprint===s?'on':'')+'" data-tpsp="'+s+'">'+(s==='all'?'All Sprints':s)+'</button>'}).join('')+'</div></div>';
+  var data=KPI.map(function(k){var v=k.agg(scope);return{k:k,v:v,ok:meets(k,v)}});
+  var on=data.filter(function(x){return x.ok}),off=data.filter(function(x){return!x.ok});
+  var text=off.length===0?'All KPIs are meeting their targets.':[on.length?'On target: '+on.map(function(x){return x.k.label}).join(', ')+'.':'','Requires attention: '+off.map(function(x){return x.k.label}).join(', ')+'.'].filter(Boolean).join(' ');
+  var sumry='<section class="card summary"><div><h3>Delivery summary · PI '+PI+(idx>=0?' · '+SPR[idx]:'')+'</h3><p>'+esc(text)+'</p></div><span class="badge '+(off.length?'warn':'good')+'">'+on.length+' of 3 KPIs on target</span></section>';
+  var cards=data.map(function(x){
+    var k=x.k,series=rows.map(k.per),ref=idx<0?-1:idx,delta;
+    if(idx<0)delta='<span>PI aggregate</span>';
+    else if(idx===0)delta='<span>First sprint of the PI</span>';
+    else{var dv=series[idx]-series[idx-1],good=k.better==='lower'?dv<=0:dv>=0;delta='<span><span class="d '+(good?'good':'bad')+'">'+(dv===0?'•':dv<0?'▼':'▲')+' '+fmt(Math.abs(dv),k.dec)+' '+(k.unit==='%'?'%':'d')+'</span> vs '+SPR[idx-1]+'</span>'}
+    return '<article class="card kpi"><div class="kh"><span class="kt">'+k.label+'</span><span class="badge '+(x.ok?'good':'warn')+'">'+(x.ok?'✓ On target':'▲ Off target')+'</span></div><div class="kv"><div class="kn">'+fmt(x.v,k.dec)+'<small>'+(k.unit==='%'?'%':'days')+'</small></div>'+kspark(series,ref)+'</div><div class="kf">'+delta+'<span>Target '+(k.better==='lower'?'≤':'≥')+' '+fmt(k.target,k.unit==='%'?0:k.dec)+(k.unit==='%'?'%':' days')+'</span></div></article>'}).join('');
+  var labs=rows.map(function(r){return r.sprint});
+  var within=function(r){return Number((r.i?r.u/r.i*100:(r.u>0?1e9:0)).toFixed(1))<=TARGETS.ratio};
+  var c1='<article class="card panel"><h3>Cycle time</h3><p class="sub">Avg. days, Ready for Dev → Done</p><div class="lg"><span><i style="background:var(--accent)"></i>Cycle time</span><span><span class="tl"></span>Target 6.0 days</span></div>'+chart({type:'line',labels:labs,series:[{v:rows.map(function(r){return r.cycle})}],target:TARGETS.cycle,sel:idx,gid:'tp',fmt:function(v){return fmt(v,1)},aria:'Cycle time by sprint'})+'</article>';
+  var c2='<article class="card panel"><h3>Defects</h3><p class="sub">INT (left) vs UAT (right), per sprint</p><div class="lg"><span><i style="background:var(--bar-neutral)"></i>Lower / equal</span><span><i style="background:var(--bar-good)"></i>INT &gt; UAT</span><span><i style="background:var(--bar-warn)"></i>UAT &gt; INT</span></div>'+
+    chart({type:'bar',labels:labs,sel:idx,aria:'INT and UAT defects by sprint',series:[{v:rows.map(function(r){return r.i}),colors:rows.map(function(r){return r.i>r.u?'var(--bar-good)':'var(--bar-neutral)'})},{v:rows.map(function(r){return r.u}),colors:rows.map(function(r){return r.u>r.i?'var(--bar-warn)':'var(--bar-neutral)'})}]})+'</article>';
+  var c3='<article class="card panel"><h3>Committed vs completed</h3><p class="sub">Stories · committed (left), completed (right)</p><div class="lg"><span><i style="background:var(--bar-neutral)"></i>Committed</span><span><i style="background:var(--bar-good)"></i>Met</span><span><i style="background:var(--bar-warn)"></i>Short</span></div>'+
+    chart({type:'bar',labels:labs,sel:idx,aria:'Committed and completed stories by sprint',series:[{v:rows.map(function(r){return r.c}),color:'var(--bar-neutral)'},{v:rows.map(function(r){return r.d}),colors:rows.map(function(r){return r.d>=r.c?'var(--bar-good)':'var(--bar-warn)'})}]})+'</article>';
+  var tr=function(label,r,cls){var cy=r.n?(r.sd!==undefined?r.sd/r.n:r.cycle):0,ra=r.i?r.u/r.i*100:0,pr=r.c?r.d/r.c*100:0;
+    return '<tr class="'+cls+'"><td>'+label+'</td><td>'+fmt(cy,1)+' days</td><td>'+r.i+'</td><td>'+r.u+'</td><td><span class="rt '+(Number(ra.toFixed(1))<=TARGETS.ratio?'good':'warn')+'">'+fmt(ra,1)+'%</span></td><td><span class="pg"><span>'+r.d+' / '+r.c+'</span><span class="track"><i style="width:'+Math.min(pr,100)+'%"></i></span><span style="min-width:38px">'+fmt(pr)+'%</span></span></td></tr>'};
+  var tot={n:sum(rows,function(r){return r.n}),sd:sum(rows,function(r){return r.cycle*r.n}),i:sum(rows,function(r){return r.i}),u:sum(rows,function(r){return r.u}),c:sum(rows,function(r){return r.c}),d:sum(rows,function(r){return r.d})};
+  var table='<section class="card panel" style="margin-top:16px"><h3>Sprint details</h3><div class="tw"><table><thead><tr><th>SPRINT</th><th>CYCLE TIME</th><th>INT DEFECTS</th><th>UAT DEFECTS</th><th>UAT / INT RATIO</th><th>PREDICTABILITY</th></tr></thead><tbody>'+rows.map(function(r,i){return tr(r.sprint,r,i===idx?'sel':'')}).join('')+tr('PI '+PI,tot,'tot')+'</tbody></table></div></section>';
+  return tabs+seg+sumry+'<section class="kpis">'+cards+'</section><section class="charts pointer-off">'+c1+c2+c3+'</section>'+table;
+}
+
+/* ---------------- peek (hover preview) ---------------- */
+var peekEl=document.getElementById('peek'),peekTimer=null;
+function peekHTML(d){
+  var rows;
+  if(d.team){rows=teamKpis().map(function(x){return['<span>'+x.k.label+'</span>','<b>'+fmt(x.v,x.k.dec)+(x.k.unit==='%'?'%':' days')+' <span class="st '+(x.ok?'good':'warn')+'" style="margin-left:6px">'+(x.ok?'On target':'Off target')+'</span></b>']})}
+  else rows=d.peek.map(function(p){return['<span>'+esc(p[0])+'</span>','<b'+(p[2]?' style="color:var(--'+(p[2]==='bad'?'bad-ink':p[2]==='warn'?'warn-ink':'good-ink')+')"':'')+'>'+esc(p[1])+'</b>']});
+  var tp1=d.team?teamThroughput():d.spark;
+  return '<h4>Preview · '+esc(d.name)+'</h4>'+rows.map(function(r){return '<div class="pk">'+r[0]+r[1]+'</div>'}).join('')+
+    '<div class="pk" style="align-items:flex-end"><span>'+(d.team?'Throughput, 4 sprints':'Trend')+'</span>'+spark(tp1,d.tone,110,30)+'</div>'+
+    '<div class="pk-foot">'+(d.team?'Open the team performance dashboard →':'Open full view →')+'</div>';
+}
+function showPeek(card){
+  var d=byId(card.getAttribute('data-id'));if(!d)return;
+  peekEl.innerHTML=peekHTML(d);
+  var r=card.getBoundingClientRect(),w=Math.max(r.width,300);
+  peekEl.style.width=w+'px';
+  peekEl.style.left=Math.min(Math.max(8,r.left),window.innerWidth-w-8)+'px';
+  peekEl.style.top='0px';peekEl.classList.remove('on');
+  var h=peekEl.offsetHeight,below=r.bottom+6,top=(below+h<window.innerHeight-8)?below:Math.max(8,r.top-h-6);
+  peekEl.style.top=top+'px';
+  requestAnimationFrame(function(){peekEl.classList.add('on')});
+}
+function hidePeek(){clearTimeout(peekTimer);peekEl.classList.remove('on')}
+
+/* ---------------- routing + opening styles ---------------- */
+var app=document.getElementById('app'),drawer=document.getElementById('drawer');
+var lastId=null,origin=null,anims=[],ghosts=[],tok=0,isOpen=false;
+var STYLE='container';
+var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||!Element.prototype.animate;
+var EASE='cubic-bezier(.2,0,0,1)';
+function A(el,kf,o){var a=el.animate(kf,Object.assign({fill:'both',easing:EASE},o));anims.push(a);return a}
+function cancelAll(){anims.forEach(function(a){try{a.cancel()}catch(e){}});anims=[];ghosts.forEach(function(g){if(g.parentNode)g.parentNode.removeChild(g)});ghosts=[];drawer.style.perspective=''}
+function setMode(on){document.body.className=document.body.className.replace(/\brx-\w+/g,'').trim();if(on)document.body.classList.add('rx-'+STYLE)}
+function box(r){return{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'}}
+function makeGhost(card,r){
+  var cs=getComputedStyle(card),g=document.createElement('div');
+  g.className='ghost';
+  g.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;border-radius:22px;overflow:hidden;pointer-events:none;padding:18px 20px;display:flex;flex-direction:column;box-sizing:border-box;border:1px solid '+cs.borderTopColor+';background-image:'+cs.backgroundImage+';background-color:'+cs.backgroundColor+';--tc:'+cs.getPropertyValue('--tc')+';';
+  var f=card.querySelector('.face').cloneNode(true);f.style.cssText='flex:1;opacity:1';g.appendChild(f);ghosts.push(g);return g;
+}
+function cardOf(id){return id?app.querySelector('.dim[data-id="'+id+'"]'):null}
+function toneVar(id){var d=byId(id);return 'var(--'+(d?d.tone:'accent')+')'}
+function openAnim(d){
+  var sh=drawer.querySelector('.sheet'),sc=drawer.querySelector('.scrim'),R=sh.getBoundingClientRect(),card=cardOf(d.id),r=card&&card.getBoundingClientRect(),st=STYLE;
+  cancelAll();
+  if(reduce)return;
+  A(sc,[{opacity:0},{opacity:1}],{duration:300});
+  if(!r&&(st==='container'||st==='flip'||st==='ripple'))st='fade';
+  var g;
+  if(!r){A(sh,[{opacity:0},{opacity:1}],{duration:220});}
+  else {
+    g=makeGhost(card,r);drawer.insertBefore(g,sh);
+    A(g,[Object.assign(box(r),{borderRadius:'22px'}),Object.assign(box(R),{borderRadius:'26px 0 0 26px'})],{duration:460});
+    A(g.firstChild,[{opacity:1},{opacity:0}],{duration:180});
+    A(sh,[{opacity:0},{opacity:1}],{duration:220,delay:270,easing:'linear'});
+  }
+  var t=tok;
+  Promise.all(anims.map(function(a){return a.finished})).then(function(){if(t===tok){ghosts.forEach(function(x){if(x.parentNode)x.parentNode.removeChild(x)});ghosts=[];drawer.style.perspective=''}},function(){});
+}
+function closeAnim(done){
+  var sh=drawer.querySelector('.sheet'),sc=drawer.querySelector('.scrim'),card=cardOf(lastId),cr=card&&card.getBoundingClientRect(),st=STYLE,t=++tok;
+  cancelAll();
+  if(!sh||reduce){done();return}
+  var R=sh.getBoundingClientRect();
+  if(!cr&&(st==='container'||st==='flip'||st==='ripple'))st='fade';
+  A(sc,[{opacity:1},{opacity:0}],{duration:280});
+  if(!cr) A(sh,[{opacity:1},{opacity:0}],{duration:200});
+  else {
+    var g=makeGhost(card,cr);g.firstChild.style.opacity=0;drawer.insertBefore(g,sh);
+    A(g,[Object.assign(box(R),{borderRadius:'26px 0 0 26px'}),Object.assign(box(cr),{borderRadius:'22px'})],{duration:400});
+    A(g.firstChild,[{opacity:0},{opacity:1}],{duration:200,delay:150});
+    A(sh,[{opacity:1},{opacity:0}],{duration:150,easing:'linear'});
+  }
+  Promise.all(anims.map(function(a){return a.finished})).then(function(){if(t===tok){cancelAll();done()}},function(){});
+}
+function finishClose(){drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');document.body.style.overflow='';anims=[];
+  var c=cardOf(lastId);if(c)c.focus({preventScroll:true});lastId=null}
+function route(){
+  hidePeek();
+  var id=(location.hash||'').replace('#',''),d=byId(id);
+  if(!app.firstChild){app.innerHTML=cockpit()}
+  if(d){
+    var wasOpen=isOpen;
+    if(!wasOpen){tok++;cancelAll()}
+    drawer.innerHTML=shell(d,d.team?'<div id="tp">'+teamBody()+'</div>':generic(d));
+    drawer.classList.add('open');drawer.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';
+    var sh=drawer.querySelector('.sheet'),h=document.getElementById('vh');
+    lastId=d.id;document.title=d.name+' · Executive Steering Cockpit';
+    if(wasOpen){var sb=drawer.querySelector('.sbody');if(sb&&!reduce)sb.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:240,easing:EASE})}
+    else{isOpen=true;setMode(true);openAnim(d)}
+    if(h)h.focus({preventScroll:true});
+  }else{
+    document.title='Executive Steering Cockpit';
+    if(isOpen){isOpen=false;setMode(false);closeAnim(finishClose)}
+  }
+}
+window.addEventListener('hashchange',route);
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&byId((location.hash||'').replace('#',''))){location.hash='cockpit'}});
+
+
+/* hover / focus preview on cockpit cards; decision links highlight their card */
+app.addEventListener('mouseover',function(e){
+  var c=e.target.closest&&e.target.closest('.dim');
+  
+  var l=e.target.closest&&e.target.closest('[data-link]');
+  if(l){var t=app.querySelector('.dim[data-id="'+l.getAttribute('data-link')+'"]');if(t)t.classList.add('hl')}
+});
+app.addEventListener('mouseout',function(e){
+  var c=e.target.closest&&e.target.closest('.dim');
+  if(c&&!(e.relatedTarget&&c.contains(e.relatedTarget)))hidePeek();
+  var l=e.target.closest&&e.target.closest('[data-link]');
+  if(l){var t=app.querySelector('.dim.hl');if(t)t.classList.remove('hl')}
+});
+
+
+document.addEventListener('click',function(e){
+  var u=e.target.closest&&e.target.closest('[data-tpuc]'),s=e.target.closest&&e.target.closest('[data-tpsp]');
+  if(u){tp.uc=u.getAttribute('data-tpuc');document.getElementById('tp').innerHTML=teamBody()}
+  if(s){tp.sprint=s.getAttribute('data-tpsp');document.getElementById('tp').innerHTML=teamBody()}
+});
+route();
+})();
