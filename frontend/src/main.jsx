@@ -149,7 +149,7 @@ function cockpit(){
   }).join('');
   var decs=DIMS.filter(function(d){return d.decision}).map(function(d){return '<li><a href="#'+d.id+'" data-link="'+d.id+'"><b>'+d.decision.n+'</b><span>'+esc(d.decision.t)+'</span><i aria-hidden="true">→</i></a></li>'}).join('');
   return '<header class="hero"><div class="crumbs">NERD ART / Product Management / Working proposal</div><h1>Executive Steering Cockpit</h1>'+
-   '<p class="lede">Illustrative ART Sync start screen: six dimensions, visible trends and explicit management attention.<span class="tag-ill">Illustrative data</span></p>'+
+   /*'<p class="lede">Illustrative ART Sync start screen: six dimensions, visible trends and explicit management attention.<span class="tag-ill">Illustrative data</span></p>'+*/
    '<div class="health" aria-label="Overall status"><span class="hp g"><i></i>'+cnt.good+' on track</span><span class="hp w"><i></i>'+cnt.warn+' to watch</span><span class="hp b"><i></i>'+cnt.bad+' off track</span></div></header>'+
    '<section class="grid" aria-label="Six steering dimensions">'+cards+'</section>'+
    '<section class="band" aria-labelledby="att"><h3 id="att">Management attention <span>/ Decisions required</span></h3><ol class="decs" style="list-style:none">'+decs+'</ol></section>'+
