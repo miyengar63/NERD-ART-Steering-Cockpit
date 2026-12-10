@@ -135,7 +135,7 @@ function peekIn(d){
   var rows;
   if(d.team){rows=teamKpis().map(function(x){return['<span>'+x.k.label+'</span>','<b>'+fmt(x.v,x.k.dec)+(x.k.unit==='%'?'%':' d')+' <span class="st" style="margin-left:6px;--tc:var(--'+(x.ok?'good':'warn')+')">'+(x.ok?'On target':'Off target')+'</span></b>']})}
   else rows=d.peek.map(function(p){return['<span>'+esc(p[0])+'</span>','<b'+(p[2]?' style="color:var(--'+(p[2]==='bad'?'bad-ink':p[2]==='warn'?'warn-ink':'good-ink')+')"':'')+'>'+esc(p[1])+'</b>']});
-  return '<div class="peek-in"><div class="ph">Quick look</div>'+rows.map(function(r){return '<div class="pk">'+r[0]+r[1]+'</div>'}).join('')+'<div class="pk-foot"><span>→</span>'+(d.team?'Open team performance dashboard':'Open full view')+'</div></div>';
+  return '<div class="peek-in"><div class="ph">Quick look</div>'+rows.map(function(r){return '<div class="pk">'+r[0]+r[1]+'</div>'}).join('')+'<div class="pk-foot"><span>→</span>'+(d.team?'Open full view':'Open full view')+'</div></div>';
 }
 function actionFor(d){
   if(d.tone==='good')return '';
