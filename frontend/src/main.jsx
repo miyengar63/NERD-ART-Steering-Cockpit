@@ -157,7 +157,7 @@ function cockpit(){
   return '<header class="hero"><div class="crumbs">NERD ART || STRATEGY TO EXECUTION</div><h1>Executive Steering Cockpit</h1>'+
    '<p class="lede">Illustrative ART Sync start screen: six dimensions, visible trends and explicit management attention.<span class="tag-ill">Illustrative data</span></p>'+
    '<div class="health" aria-label="Overall status"><button type="button" class="hp g" data-tone="good" aria-pressed="false"><i></i>'+cnt.good+' on track</button><button type="button" class="hp w" data-tone="warn" aria-pressed="false"><i></i>'+cnt.warn+' to watch</button><button type="button" class="hp b" data-tone="bad" aria-pressed="false"><i></i>'+cnt.bad+' off track</button></div></header>'+
-   '<section class="grid" aria-label="Six steering dimensions">'+cards+'</section>'+
+   '<section class="grid" aria-label="Six steering dimensions">'+cards+'</section>';
    /* '<p class="hint">Hover a tile to peek inside. Click it, or press Enter, to open the details. </p>'; */
 }
 
