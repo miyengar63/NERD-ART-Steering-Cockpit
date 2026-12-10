@@ -5,9 +5,9 @@ import './styles.css';
 var PI='26.4';
 var TARGETS={cycle:6.0,ratio:20,pred:85};
 var MOCK={
- 'Shift Planning':{'Sprint 1':{s:[5,7,6,4,8,6],c:24,d:20,i:18,u:4},'Sprint 2':{s:[6,5,9,7,6,5],c:22,d:25,i:8,u:13},'Sprint 3':{s:[4,6,5,7,8,6],c:20,d:20,i:14,u:4},'Sprint 4':{s:[5,4,6,7,5,8],c:25,d:22,i:6,u:10}},
- 'FEPLAS KPI Dashboard':{'Sprint 1':{s:[4,5,7,6,5],c:18,d:16,i:12,u:2},'Sprint 2':{s:[5,6,4,8,5],c:20,d:23,i:5,u:9},'Sprint 3':{s:[3,5,6,5,7],c:21,d:19,i:13,u:2},'Sprint 4':{s:[4,5,5,6,4],c:22,d:24,i:4,u:8}},
- 'Validation Portal':{'Sprint 1':{s:[7,8,6,9,7],c:16,d:13,i:15,u:5},'Sprint 2':{s:[6,7,8,5,6],c:18,d:21,i:6,u:11},'Sprint 3':{s:[5,6,7,8,6],c:19,d:19,i:12,u:3},'Sprint 4':{s:[6,5,7,6,8],c:20,d:18,i:5,u:9}}
+ 'Shift Planning':{'Sprint 1':{s:[5,7,6,4,8,6],c:24,d:20,i:18,u:4},'Sprint 2':{s:[6,5,9,7,6,5],c:22,a:5,r:5,d:22,i:8,u:13},'Sprint 3':{s:[4,6,5,7,8,6],c:20,d:20,i:14,u:4},'Sprint 4':{s:[5,4,6,7,5,8],c:25,a:5,r:5,d:19,i:6,u:10}},
+ 'FEPLAS KPI Dashboard':{'Sprint 1':{s:[4,5,7,6,5],c:18,d:16,i:12,u:2},'Sprint 2':{s:[5,6,4,8,5],c:30,a:5,r:0,d:30,i:5,u:9},'Sprint 3':{s:[3,5,6,5,7],c:21,d:19,i:13,u:2},'Sprint 4':{s:[4,5,5,6,4],c:22,a:4,r:2,d:24,i:4,u:8}},
+ 'Validation Portal':{'Sprint 1':{s:[7,8,6,9,7],c:16,d:13,i:15,u:5},'Sprint 2':{s:[6,7,8,5,6],c:18,a:5,r:4,d:18,i:6,u:11},'Sprint 3':{s:[5,6,7,8,6],c:19,d:19,i:12,u:3},'Sprint 4':{s:[6,5,7,6,8],c:20,r:3,d:17,i:5,u:9}}
 };
 var UCS=Object.keys(MOCK),SPR=['Sprint 1','Sprint 2','Sprint 3','Sprint 4'],OV='overview';
 var sum=function(a,f){return a.reduce(function(x,y){return x+f(y)},0)};
@@ -18,16 +18,20 @@ function rowsFor(uc){
   var names=uc===OV?UCS:[uc];
   return SPR.map(function(sp){
     var p=names.map(function(n){return MOCK[n][sp]}),stories=p.reduce(function(a,x){return a.concat(x.s)},[]);
-    return{sprint:sp,cycle:stories.length?sum(stories,function(x){return x})/stories.length:0,n:stories.length,c:sum(p,function(x){return x.c}),d:sum(p,function(x){return x.d}),i:sum(p,function(x){return x.i}),u:sum(p,function(x){return x.u})};
+    return{sprint:sp,cycle:stories.length?sum(stories,function(x){return x})/stories.length:0,n:stories.length,a:sum(p,function(x){return x.a||0}),r:sum(p,function(x){return x.r||0}),c:sum(p,function(x){return x.c}),d:sum(p,function(x){return x.d}),i:sum(p,function(x){return x.i}),u:sum(p,function(x){return x.u})};
   });
 }
 function leakage(r){var total=r.i+r.u;return total?r.u/total*100:0;}
+function totalScope(r){return r.c+(r.a||0)-(r.r||0)}
+function completion(r){return totalScope(r)?r.d/totalScope(r)*100:0}
+function predictability(r){return r.c?Math.min(100,r.d/r.c*100):0}
+function predTone(v){return v>=85&&v<=100?'good':v>=80&&v<85?'warn':v>100?'warn':'bad'}
 var KPI=[
  {k:'cycle',label:'Cycle time',better:'lower',target:TARGETS.cycle,unit:'days',dec:1,per:function(r){return r.cycle},agg:function(rs){var n=sum(rs,function(r){return r.n});return n?sum(rs,function(r){return r.cycle*r.n})/n:0}},
- {k:'ratio',label:'UAT Defect Leakage',better:'lower',target:TARGETS.ratio,unit:'%',dec:0,per:leakage,agg:function(rs){return leakage({i:sum(rs,function(r){return r.i}),u:sum(rs,function(r){return r.u})})}},
- {k:'pred',label:'Sprint predictability',better:'higher',target:TARGETS.pred,unit:'%',dec:0,per:function(r){return r.c?r.d/r.c*100:0},agg:function(rs){var c=sum(rs,function(r){return r.c});return c?sum(rs,function(r){return r.d})/c*100:0}}
+ {k:'ratio',label:'UAT Defect Leakage',better:'lower',target:TARGETS.ratio,unit:'%',dec:1,per:leakage,agg:function(rs){return leakage({i:sum(rs,function(r){return r.i}),u:sum(rs,function(r){return r.u})})}},
+ {k:'pred',label:'Sprint Predictability',better:'higher',target:TARGETS.pred,unit:'%',dec:0,per:predictability,agg:function(rs){return predictability({c:sum(rs,function(r){return r.c}),a:sum(rs,function(r){return r.a}),d:sum(rs,function(r){return r.d})})}}
 ];
-var meets=function(k,v){var s=Number(v.toFixed(k.dec));return k.better==='lower'?s<=k.target:s>=k.target};
+var meets=function(k,v){if(k.k==='pred')return predTone(v)==='good';var s=v;return k.better==='lower'?s<=k.target:s>=k.target};
 
 /* Six dimensions. Values on the cards are taken from the working proposal; the rest is illustrative. */
 var PIS=['25.3','25.4','26.1','26.2','26.3','26.4'];
@@ -100,8 +104,8 @@ function chart(o){
   var all=[].concat.apply([],o.series.map(function(s){return s.v})).concat(o.target!=null?[o.target]:[]);
   var max=Math.max.apply(null,all),min=0,ticks=4,sel=o.sel==null?-1:o.sel;
   if(o.type==='line'){var step=o.step||.5;min=Math.floor((Math.min.apply(null,all)-step*.6)/step)*step;max=Math.ceil((Math.max.apply(null,all)+step*.6)/step)*step;ticks=Math.round((max-min)/step);if(ticks>6){var s2=Math.ceil((max-min)/5/5)*5||1;min=Math.floor(min/s2)*s2;max=Math.ceil(max/s2)*s2;ticks=Math.round((max-min)/s2)}}
- else if(o.percent){max=100;min=0;ticks=5}
-else{var st=max>40?20:max>20?10:5;max=Math.max(st,Math.ceil(max/st)*st);ticks=max/st}
+  else if(o.percent){max=100;min=0;ticks=5}
+  else{var st=max>40?20:max>20?10:5;max=Math.max(st,Math.ceil(max/st)*st);ticks=max/st}
   var y=function(v){return T+ph-(v-min)/(max-min)*ph},band=pw/n,f=o.fmt||function(v){return Math.round(v)};
   var out='<svg class="ch" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria||'chart')+'">';
   for(var i=0;i<=ticks;i++){var v=min+(max-min)*i/ticks;out+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(L-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+f(v)+'</text>'}
@@ -135,7 +139,7 @@ var icon=function(id,cls){return '<span class="ic '+(cls||'')+'"><svg viewBox="0
 
 function peekIn(d){
   var rows;
-  if(d.team){rows=teamKpis().map(function(x){return['<span>'+x.k.label+'</span>','<b>'+fmt(x.v,x.k.dec)+(x.k.unit==='%'?'%':' d')+' <span class="st" style="margin-left:6px;--tc:var(--'+(x.ok?'good':'warn')+')">'+(x.ok?'On target':'Off target')+'</span></b>']})}
+  if(d.team){rows=teamKpis().map(function(x){return['<span>'+x.k.label+'</span>','<b>'+fmt(x.v,x.k.dec)+(x.k.unit==='%'?'%':' d')+' <span class="st" style="margin-left:6px;--tc:var(--'+(x.k.k==='pred'?predTone(x.v):x.ok?'good':'warn')+')">'+(x.ok?'On target':'Off target')+'</span></b>']})}
   else rows=d.peek.map(function(p){return['<span>'+esc(p[0])+'</span>','<b'+(p[2]?' style="color:var(--'+(p[2]==='bad'?'bad-ink':p[2]==='warn'?'warn-ink':'good-ink')+')"':'')+'>'+esc(p[1])+'</b>']});
   return '<div class="peek-in"><div class="ph">Quick look</div>'+rows.map(function(r){return '<div class="pk">'+r[0]+r[1]+'</div>'}).join('')+'<div class="pk-foot"><span>→</span>'+(d.team?'Open team performance dashboard':'Open full view')+'</div></div>';
 }
@@ -193,6 +197,7 @@ function generic(d){
 
 /* ---------------- team performance = the current dashboard ---------------- */
 var tp={uc:OV,sprint:'all'};
+function scopeChart(rows,idx){var max=Math.max(10,Math.ceil(Math.max.apply(null,rows.map(r=>Math.max(r.c,totalScope(r),r.d,r.a,r.r)))/10)*10), y=v=>180-v/max*150, out='<svg class="ch" viewBox="0 0 400 220" role="img" aria-label="Story Points by sprint">';for(var j=0;j<=5;j++){var v=max*j/5;out+='<line class="grid" x1="30" x2="395" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="24" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>'}rows.forEach(function(r,i){var bars=[[r.c,'#4385d8','Original']];if(r.a||r.r)bars.push([Math.max(r.a||0,r.r||0),'#a36bd5','Scope change: +'+(r.a||0)+' / -'+(r.r||0)],[totalScope(r),'#64748b','Total']);bars.push([r.d,'var(--'+predTone(predictability(r))+')','Completed']);var center=75+i*91,w=17;bars.forEach(function(b,j){var x=center-bars.length*20/2+j*20;out+='<rect x="'+x+'" y="'+y(b[0])+'" width="'+w+'" height="'+(180-y(b[0]))+'" rx="3" fill="'+b[1]+'" opacity="'+(idx<0||idx===i?1:.35)+'"><title>'+b[2]+': '+b[0]+' SP</title></rect><text x="'+(x+w/2)+'" y="'+(y(b[0])-4)+'" text-anchor="middle" style="font-size:10px;font-weight:600">'+(b[2].indexOf('Scope change')===0?((r.a>0?'<tspan x="'+(x+w/2)+'" dy="'+(r.r>0?-11:0)+'">+'+r.a+'</tspan>':'')+(r.r>0?'<tspan x="'+(x+w/2)+'" dy="'+(r.a>0?11:0)+'">−'+r.r+'</tspan>':'')):b[0])+'</text>'});out+='<text x="'+center+'" y="197" text-anchor="middle">S'+(i+1)+'</text><text x="'+center+'" y="212" text-anchor="middle" style="fill:var(--'+predTone(predictability(r))+')">'+fmt(predictability(r),0)+'%</text>'});return out+'</svg>'}
 function teamBody(){
   var rows=rowsFor(tp.uc),idx=tp.sprint==='all'?-1:SPR.indexOf(tp.sprint),scope=idx<0?rows:[rows[idx]];
   var ucs=[OV].concat(UCS);
@@ -209,55 +214,17 @@ function teamBody(){
     if(idx<0)delta='<span>PI aggregate</span>';
     else if(idx===0)delta='<span>First sprint of the PI</span>';
     else{var dv=series[idx]-series[idx-1],good=k.better==='lower'?dv<=0:dv>=0;delta='<span><span class="d '+(good?'good':'bad')+'">'+(dv===0?'•':dv<0?'▼':'▲')+' '+fmt(Math.abs(dv),k.dec)+' '+(k.unit==='%'?'%':'d')+'</span> vs '+SPR[idx-1]+'</span>'}
-    return '<article class="card kpi"><div class="kh"><span class="kt">'+k.label+'</span><span class="badge '+(x.ok?'good':'warn')+'">'+(x.ok?'✓ On target':'▲ Off target')+'</span></div><div class="kv"><div class="kn">'+fmt(x.v,k.dec)+'<small>'+(k.unit==='%'?'%':'days')+'</small></div>'+kspark(series,ref)+'</div><div class="kf">'+delta+'<span>Target '+(k.better==='lower'?'≤':'≥')+' '+fmt(k.target,k.unit==='%'?0:k.dec)+(k.unit==='%'?'%':' days')+'</span></div></article>'}).join('');
+    return '<article class="card kpi"><div class="kh"><span class="kt">'+k.label+'</span><span class="badge '+(x.k.k==='pred'?predTone(x.v):x.ok?'good':'warn')+'">'+(k.k==='pred'?(predTone(x.v)==='good'?'On target':predTone(x.v)==='bad'?'Off target':'Needs attention'):(x.ok?'✓ On target':'▲ Off target'))+'</span></div><div class="kv"><div class="kn">'+fmt(x.v,k.dec)+'<small>'+(k.unit==='%'?'%':'days')+'</small></div>'+kspark(series,ref)+'</div><div class="kf">'+delta+'<span>Target '+(k.better==='lower'?'≤':'≥')+' '+fmt(k.target,k.unit==='%'?0:k.dec)+(k.unit==='%'?'%':' days')+'</span></div></article>'}).join('');
   var labs=rows.map(function(r){return r.sprint});
   var within=function(r){return Number(leakage(r).toFixed(1))<=TARGETS.ratio};
   var c1='<article class="card panel"><h3>Cycle time</h3><p class="sub">Avg. days, Ready for Dev → Done</p><div class="lg"><span><i style="background:var(--accent)"></i>Cycle time</span><span><span class="tl"></span>Target 6.0 days</span></div>'+chart({type:'line',labels:labs,series:[{v:rows.map(function(r){return r.cycle})}],target:TARGETS.cycle,sel:idx,gid:'tp',fmt:function(v){return fmt(v,1)},aria:'Cycle time by sprint'})+'</article>';
- var c2='<article class="card panel">'+
-'<h3>Defects</h3>'+
-'<p class="sub">INT (left) vs UAT (right), % of total defects per sprint</p>'+
-'<div class="lg">'+
-'<span><i style="background:var(--bar-neutral)"></i>Lower / equal</span>'+
-'<span><i style="background:var(--bar-good)"></i>INT &gt; UAT</span>'+
-'<span><i style="background:var(--bar-warn)"></i>UAT &gt; INT</span>'+
-'</div>'+
-chart({
-    type:'bar',
-    percent:true,
-    labels:labs,
-    sel:idx,
-    fmt:function(v){return fmt(v,0)+'%'},
-    aria:'INT and UAT defect percentage by sprint',
-    series:[
-        {
-            v:rows.map(function(r){
-                return leakage({i:r.u,u:r.i})
-            }),
-            tip:rows.map(function(r){
-                return fmt(leakage({i:r.u,u:r.i}),0)+'%'
-            }),
-            colors:rows.map(function(r){
-                return r.i>r.u?'var(--bar-good)':'var(--bar-neutral)'
-            })
-        },
-        {
-            v:rows.map(function(r){
-                return leakage(r)
-            }),
-            tip:rows.map(function(r){
-                return fmt(leakage(r),0)+'%'
-            }),
-            colors:rows.map(function(r){
-                return r.u>r.i?'var(--bar-warn)':'var(--bar-neutral)'
-            })
-        }
-    ]
-})+'</article>';  var c3='<article class="card panel"><h3>Committed vs completed</h3><p class="sub">Stories · committed (left), completed (right)</p><div class="lg"><span><i style="background:var(--bar-neutral)"></i>Committed</span><span><i style="background:var(--bar-good)"></i>Met</span><span><i style="background:var(--bar-warn)"></i>Short</span></div>'+
-    chart({type:'bar',labels:labs,sel:idx,aria:'Committed and completed stories by sprint',series:[{v:rows.map(function(r){return r.c}),color:'var(--bar-neutral)'},{v:rows.map(function(r){return r.d}),colors:rows.map(function(r){return r.d>=r.c?'var(--bar-good)':'var(--bar-warn)'})}]})+'</article>';
-  var tr=function(label,r,cls){var cy=r.n?(r.sd!==undefined?r.sd/r.n:r.cycle):0,ra=leakage(r),pr=r.c?r.d/r.c*100:0;
-    return '<tr class="'+cls+'"><td>'+label+'</td><td>'+fmt(cy,1)+' days</td><td>'+r.i+'</td><td>'+r.u+'</td><td><span class="rt '+(Number(ra.toFixed(1))<=TARGETS.ratio?'good':'warn')+'">'+fmt(ra,0)+'%</span></td><td><span class="pg"><span>'+r.d+' / '+r.c+'</span><span class="track"><i style="width:'+Math.min(pr,100)+'%"></i></span><span style="min-width:38px">'+fmt(pr)+'%</span></span></td></tr>'};
-  var tot={n:sum(rows,function(r){return r.n}),sd:sum(rows,function(r){return r.cycle*r.n}),i:sum(rows,function(r){return r.i}),u:sum(rows,function(r){return r.u}),c:sum(rows,function(r){return r.c}),d:sum(rows,function(r){return r.d})};
-  var table='<section class="card panel" style="margin-top:16px"><h3>Sprint details</h3><div class="tw"><table><thead><tr><th>SPRINT</th><th>CYCLE TIME</th><th>INT DEFECTS</th><th>UAT DEFECTS</th><th>UAT DEFECT LEAKAGE</th><th>PREDICTABILITY</th></tr></thead><tbody>'+rows.map(function(r,i){return tr(r.sprint,r,i===idx?'sel':'')}).join('')+tr('PI '+PI,tot,'tot')+'</tbody></table></div></section>';
+  var c2='<article class="card panel"><h3>Defects</h3><p class="sub">INT (left) vs UAT (right), per sprint · labels: share of total defects</p><div class="lg"><span><i style="background:var(--bar-neutral)"></i>Lower / equal</span><span><i style="background:var(--bar-good)"></i>INT &gt; UAT</span><span><i style="background:var(--bar-warn)"></i>UAT &gt; INT</span></div>'+
+    chart({type:'bar',percent:true,fmt:v=>fmt(v,0)+'%',labels:labs,sel:idx,aria:'INT and UAT defects by sprint',series:[{v:rows.map(function(r){return leakage({i:r.u,u:r.i})}),tip:rows.map(function(r){return fmt(leakage({i:r.u,u:r.i}),0)+'%'}),colors:rows.map(function(r){return r.i>r.u?'var(--bar-good)':'var(--bar-neutral)'})},{v:rows.map(function(r){return leakage(r)}),tip:rows.map(function(r){return fmt(leakage(r),0)+'%'}),colors:rows.map(function(r){return r.u>r.i?'var(--bar-warn)':'var(--bar-neutral)'})}]})+'</article>';
+  var c3='<article class="card panel"><h3>Committed vs completed Story Points</h3><div class="lg"><span><i style="background:#4385d8"></i>Original</span><span><i style="background:#a36bd5"></i>Scope change (+/−)</span><span><i style="background:#64748b"></i>Total</span><span>Completed: <b style="color:var(--good)">≥85%</b> / <b style="color:var(--warn)">80–84%</b> / <b style="color:var(--bad)">&lt;80%</b></span></div>'+scopeChart(rows,idx)+'</article>';
+  var tr=function(label,r,cls){var cy=r.n?(r.sd!==undefined?r.sd/r.n:r.cycle):0,ra=leakage(r),pr=predictability(r),a=r.a||0,removed=r.r||0;
+    return '<tr class="'+cls+'"><td>'+label+'</td><td>'+fmt(cy,1)+' days</td><td>'+r.i+'</td><td>'+r.u+'</td><td>'+fmt(ra,0)+'%</td><td>'+r.c+'</td><td>'+ (a||removed?'+'+a+' / −'+removed+' (net '+(a-removed>0?'+':'')+(a-removed)+' SP)':'—')+'</td><td>'+totalScope(r)+'</td><td>'+r.d+'</td><td>'+fmt(completion(r),0)+'%</td><td><span class="rt '+predTone(pr)+'">'+fmt(pr,0)+'%</span></td></tr>'};
+  var tot={n:sum(rows,function(r){return r.n}),sd:sum(rows,function(r){return r.cycle*r.n}),i:sum(rows,function(r){return r.i}),u:sum(rows,function(r){return r.u}),c:sum(rows,function(r){return r.c}),a:sum(rows,function(r){return r.a}),r:sum(rows,function(r){return r.r}),d:sum(rows,function(r){return r.d})};
+  var table='<section class="card panel" style="margin-top:16px"><h3>Sprint details · Story Points</h3><p class="sub">Predictability = completed / planned SP, capped at 100%. Scope completion = completed / revised total. Scope change shows added and removed SP separately.</p><div class="tw"><table><thead><tr><th>SPRINT</th><th>CYCLE TIME</th><th>INT DEFECTS</th><th>UAT DEFECTS</th><th>UAT DEFECT LEAKAGE</th><th>PLANNED SP</th><th>SCOPE CHANGE SP (+ / −)</th><th>TOTAL SP</th><th>COMPLETED SP</th><th>SCOPE COMPLETION</th><th>PREDICTABILITY</th></tr></thead><tbody>'+rows.map(function(r,i){return tr(r.sprint,r,i===idx?'sel':'')}).join('')+tr('PI '+PI,tot,'tot')+'</tbody></table></div></section>';
   return tabs+seg+sumry+'<section class="kpis">'+cards+'</section><section class="charts pointer-off">'+c1+c2+c3+'</section>'+table;
 }
 
@@ -265,7 +232,7 @@ chart({
 var peekEl=document.getElementById('peek'),peekTimer=null;
 function peekHTML(d){
   var rows;
-  if(d.team){rows=teamKpis().map(function(x){return['<span>'+x.k.label+'</span>','<b>'+fmt(x.v,x.k.dec)+(x.k.unit==='%'?'%':' days')+' <span class="st '+(x.ok?'good':'warn')+'" style="margin-left:6px">'+(x.ok?'On target':'Off target')+'</span></b>']})}
+  if(d.team){rows=teamKpis().map(function(x){return['<span>'+x.k.label+'</span>','<b>'+fmt(x.v,x.k.dec)+(x.k.unit==='%'?'%':' days')+' <span class="st '+(x.k.k==='pred'?predTone(x.v):x.ok?'good':'warn')+'" style="margin-left:6px">'+(x.ok?'On target':'Off target')+'</span></b>']})}
   else rows=d.peek.map(function(p){return['<span>'+esc(p[0])+'</span>','<b'+(p[2]?' style="color:var(--'+(p[2]==='bad'?'bad-ink':p[2]==='warn'?'warn-ink':'good-ink')+')"':'')+'>'+esc(p[1])+'</b>']});
   var tp1=d.team?teamThroughput():d.spark;
   return '<h4>Preview · '+esc(d.name)+'</h4>'+rows.map(function(r){return '<div class="pk">'+r[0]+r[1]+'</div>'}).join('')+
@@ -422,5 +389,6 @@ route();
  bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.lang){language(b.dataset.lang);bar.querySelector('[data-lang]').focus({preventScroll:true})}else if(b.dataset.themeChoice){root.dataset.theme=b.dataset.themeChoice;save('cockpit-theme',root.dataset.theme);render();bar.querySelector('[data-theme-choice]').focus({preventScroll:true})}else if(b.hasAttribute('data-refresh')){b.disabled=true;b.classList.add('refreshing');setTimeout(()=>{last=new Date();stamp();b.disabled=false;b.classList.remove('refreshing')},650)}});
 
 })();
+
 
 
