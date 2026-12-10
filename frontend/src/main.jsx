@@ -1,5 +1,4 @@
 import './styles.css';
-
 (function(){
 'use strict';
 /* ---------------- data ---------------- */
@@ -154,11 +153,10 @@ function cockpit(){
       '<div class="dim-foot"><span>'+esc(d.foot)+'</span>'+sp+'</div>'+actionFor(d)+'</div>'+peekIn(d)+'</a>';
   }).join('');
 
-  return '<header class="hero"><div class="crumbs">NERD ART &nbsp;&bull;&nbsp; STRATEGY TO EXECUTION</div><h1>Executive Steering Cockpit</h1>'+
+  return '<header class="hero"><div class="crumbs">NERD ART &nbsp;|&nbsp; STRATEGY TO EXECUTION</div><h1>Executive Steering Cockpit</h1>'+
    '<p class="lede">Illustrative ART Sync start screen: six dimensions, visible trends and explicit management attention.<span class="tag-ill">Illustrative data</span></p>'+
    '<div class="health" aria-label="Overall status"><button type="button" class="hp g" data-tone="good" aria-pressed="false"><i></i>'+cnt.good+' on track</button><button type="button" class="hp w" data-tone="warn" aria-pressed="false"><i></i>'+cnt.warn+' to watch</button><button type="button" class="hp b" data-tone="bad" aria-pressed="false"><i></i>'+cnt.bad+' off track</button></div></header>'+
    '<section class="grid" aria-label="Six steering dimensions">'+cards+'</section>';
-   /* '<p class="hint">Hover a tile to peek inside. Click it, or press Enter, to open the details. </p>'; */
 }
 
 /* ---------------- slide-over shell ---------------- */
@@ -365,3 +363,25 @@ document.addEventListener('click',function(e){
 });
 route();
 })();
+
+
+(function(){
+ const hero=document.querySelector('#app > .hero'); if(!hero)return;
+ const bar=document.createElement('div');bar.className='hero-tools';bar.setAttribute('aria-label','Dashboard preferences');
+ const moon='<svg viewBox="0 0 24 24"><path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z"/></svg>';
+ const sun='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>';
+
+ hero.append(bar);let lang='en',last=new Date(),mode='single';
+ const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+ const root=document.documentElement;
+ const palettes=[['linear-gradient(120deg,#e0e8f5,#e7eaf4 55%,#e9e4ef)','#293b58'],['linear-gradient(120deg,#dce6f8,#e9e2f4 55%,#f3e1e8)','#34364f'],['linear-gradient(120deg,#425b7e,#596c91 55%,#7c7899)','#ffffff'],['linear-gradient(120deg,#e8edf3,#f2f3f7)','#26354a']];
+ function palette(i){root.style.setProperty('--preview-gradient',palettes[i][0]);root.style.setProperty('--preview-ink',palettes[i][1]);save('preview-palette',i)}
+ function stamp(){let t=bar.querySelector('time');t.dateTime=last.toISOString();t.textContent=new Intl.DateTimeFormat(lang==='de'?'de-DE':'en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(last);bar.querySelector('small').textContent=lang==='de'?'Zuletzt aktualisiert':'Last Refreshed';t.title=last.toString()}
+ function render(){let dark=root.dataset.theme==='dark';bar.dataset.mode=mode;let l=mode==='single'?`<button data-lang="${lang==='en'?'de':'en'}" title="Switch language">${lang.toUpperCase()}</button>`:['en','de'].map(v=>`<button data-lang="${v}" aria-pressed="${v===lang}">${v.toUpperCase()}</button>`).join('');let t=mode==='single'?`<button data-theme-choice="${dark?'light':'dark'}" aria-label="Switch theme">${dark?sun:moon}</button>`:['light','dark'].map(v=>`<button data-theme-choice="${v}" aria-label="${v} theme" aria-pressed="${v===root.dataset.theme}">${v==='light'?sun:moon}${mode==='segmented'?(v==='light'?' Light':' Dark'):''}</button>`).join('');bar.innerHTML=`<span class="choice-group">${l}</span><span class="tool-divider"></span><span class="choice-group">${t}</span><span class="tool-divider"></span><button data-refresh aria-label="Refresh illustrative data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9a8.8 8.8 0 0 1 16.2-2L21 9M20.5 15a8.8 8.8 0 0 1-16.2 2L3 15" fill="none" stroke-linecap="round"/><path d="M15 9.5 21.8 10 21.5 3.2Z M9 14.5 2.2 14 2.5 20.8Z" fill="currentColor" stroke="none"/></svg></button><span class="refresh-stamp" aria-live="polite"><small></small><time></time></span>`;stamp()}
+ function language(v){lang=v;save('cockpit-lang',v);hero.querySelector('.crumbs').textContent=v==='de'?'NERD ART | VON DER STRATEGIE ZUR UMSETZUNG':'NERD ART | STRATEGY TO EXECUTION';hero.querySelector('h1').textContent=v==='de'?'Executive Steuerungscockpit':'Executive Steering Cockpit';hero.querySelectorAll('[data-tone]').forEach(b=>{const n=b.textContent.match(/\d+/)[0];b.innerHTML='<i></i>'+n+' '+(v==='de'?{good:'im Plan',warn:'beobachten',bad:'kritisch'}:{good:'on track',warn:'to watch',bad:'off track'})[b.dataset.tone]});render()}
+ root.dataset.theme=get('cockpit-theme')==='dark'?'dark':'light';mode='single';palette(0);language(get('cockpit-lang')==='de'?'de':'en');
+ bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.lang){language(b.dataset.lang);bar.querySelector('[data-lang]').focus({preventScroll:true})}else if(b.dataset.themeChoice){root.dataset.theme=b.dataset.themeChoice;save('cockpit-theme',root.dataset.theme);render();bar.querySelector('[data-theme-choice]').focus({preventScroll:true})}else if(b.hasAttribute('data-refresh')){b.disabled=true;b.classList.add('refreshing');setTimeout(()=>{last=new Date();stamp();b.disabled=false;b.classList.remove('refreshing')},650)}});
+
+})();
+
+
