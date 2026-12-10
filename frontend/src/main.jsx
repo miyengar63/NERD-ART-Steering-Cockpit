@@ -100,7 +100,8 @@ function chart(o){
   var all=[].concat.apply([],o.series.map(function(s){return s.v})).concat(o.target!=null?[o.target]:[]);
   var max=Math.max.apply(null,all),min=0,ticks=4,sel=o.sel==null?-1:o.sel;
   if(o.type==='line'){var step=o.step||.5;min=Math.floor((Math.min.apply(null,all)-step*.6)/step)*step;max=Math.ceil((Math.max.apply(null,all)+step*.6)/step)*step;ticks=Math.round((max-min)/step);if(ticks>6){var s2=Math.ceil((max-min)/5/5)*5||1;min=Math.floor(min/s2)*s2;max=Math.ceil(max/s2)*s2;ticks=Math.round((max-min)/s2)}}
-  else{var st=max>40?20:max>20?10:5;max=Math.max(st,Math.ceil(max/st)*st);ticks=max/st}
+ else if(o.percent){max=100;min=0;ticks=5}
+else{var st=max>40?20:max>20?10:5;max=Math.max(st,Math.ceil(max/st)*st);ticks=max/st}
   var y=function(v){return T+ph-(v-min)/(max-min)*ph},band=pw/n,f=o.fmt||function(v){return Math.round(v)};
   var out='<svg class="ch" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria||'chart')+'">';
   for(var i=0;i<=ticks;i++){var v=min+(max-min)*i/ticks;out+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(L-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+f(v)+'</text>'}
@@ -212,9 +213,46 @@ function teamBody(){
   var labs=rows.map(function(r){return r.sprint});
   var within=function(r){return Number(leakage(r).toFixed(1))<=TARGETS.ratio};
   var c1='<article class="card panel"><h3>Cycle time</h3><p class="sub">Avg. days, Ready for Dev → Done</p><div class="lg"><span><i style="background:var(--accent)"></i>Cycle time</span><span><span class="tl"></span>Target 6.0 days</span></div>'+chart({type:'line',labels:labs,series:[{v:rows.map(function(r){return r.cycle})}],target:TARGETS.cycle,sel:idx,gid:'tp',fmt:function(v){return fmt(v,1)},aria:'Cycle time by sprint'})+'</article>';
-  var c2='<article class="card panel"><h3>Defects</h3><p class="sub">INT (left) vs UAT (right), per sprint · labels: share of total defects</p><div class="lg"><span><i style="background:var(--bar-neutral)"></i>Lower / equal</span><span><i style="background:var(--bar-good)"></i>INT &gt; UAT</span><span><i style="background:var(--bar-warn)"></i>UAT &gt; INT</span></div>'+
-    chart({type:'bar',labels:labs,sel:idx,aria:'INT and UAT defects by sprint',series:[{v:rows.map(function(r){return r.i}),tip:rows.map(function(r){return fmt(leakage({i:r.u,u:r.i}),0)+'%'}),colors:rows.map(function(r){return r.i>r.u?'var(--bar-good)':'var(--bar-neutral)'})},{v:rows.map(function(r){return r.u}),tip:rows.map(function(r){return fmt(leakage(r),0)+'%'}),colors:rows.map(function(r){return r.u>r.i?'var(--bar-warn)':'var(--bar-neutral)'})}]})+'</article>';
-  var c3='<article class="card panel"><h3>Committed vs completed</h3><p class="sub">Stories · committed (left), completed (right)</p><div class="lg"><span><i style="background:var(--bar-neutral)"></i>Committed</span><span><i style="background:var(--bar-good)"></i>Met</span><span><i style="background:var(--bar-warn)"></i>Short</span></div>'+
+ var c2='<article class="card panel">'+
+'<h3>Defects</h3>'+
+'<p class="sub">INT (left) vs UAT (right), % of total defects per sprint</p>'+
+'<div class="lg">'+
+'<span><i style="background:var(--bar-neutral)"></i>Lower / equal</span>'+
+'<span><i style="background:var(--bar-good)"></i>INT &gt; UAT</span>'+
+'<span><i style="background:var(--bar-warn)"></i>UAT &gt; INT</span>'+
+'</div>'+
+chart({
+    type:'bar',
+    percent:true,
+    labels:labs,
+    sel:idx,
+    fmt:function(v){return fmt(v,0)+'%'},
+    aria:'INT and UAT defect percentage by sprint',
+    series:[
+        {
+            v:rows.map(function(r){
+                return leakage({i:r.u,u:r.i})
+            }),
+            tip:rows.map(function(r){
+                return fmt(leakage({i:r.u,u:r.i}),0)+'%'
+            }),
+            colors:rows.map(function(r){
+                return r.i>r.u?'var(--bar-good)':'var(--bar-neutral)'
+            })
+        },
+        {
+            v:rows.map(function(r){
+                return leakage(r)
+            }),
+            tip:rows.map(function(r){
+                return fmt(leakage(r),0)+'%'
+            }),
+            colors:rows.map(function(r){
+                return r.u>r.i?'var(--bar-warn)':'var(--bar-neutral)'
+            })
+        }
+    ]
+})+'</article>';  var c3='<article class="card panel"><h3>Committed vs completed</h3><p class="sub">Stories · committed (left), completed (right)</p><div class="lg"><span><i style="background:var(--bar-neutral)"></i>Committed</span><span><i style="background:var(--bar-good)"></i>Met</span><span><i style="background:var(--bar-warn)"></i>Short</span></div>'+
     chart({type:'bar',labels:labs,sel:idx,aria:'Committed and completed stories by sprint',series:[{v:rows.map(function(r){return r.c}),color:'var(--bar-neutral)'},{v:rows.map(function(r){return r.d}),colors:rows.map(function(r){return r.d>=r.c?'var(--bar-good)':'var(--bar-warn)'})}]})+'</article>';
   var tr=function(label,r,cls){var cy=r.n?(r.sd!==undefined?r.sd/r.n:r.cycle):0,ra=leakage(r),pr=r.c?r.d/r.c*100:0;
     return '<tr class="'+cls+'"><td>'+label+'</td><td>'+fmt(cy,1)+' days</td><td>'+r.i+'</td><td>'+r.u+'</td><td><span class="rt '+(Number(ra.toFixed(1))<=TARGETS.ratio?'good':'warn')+'">'+fmt(ra,0)+'%</span></td><td><span class="pg"><span>'+r.d+' / '+r.c+'</span><span class="track"><i style="width:'+Math.min(pr,100)+'%"></i></span><span style="min-width:38px">'+fmt(pr)+'%</span></span></td></tr>'};
