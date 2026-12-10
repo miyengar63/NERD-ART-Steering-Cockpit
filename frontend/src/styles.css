@@ -211,7 +211,7 @@ body{background:radial-gradient(1200px 500px at 85% -10%,color-mix(in srgb,var(-
 .peek-in{position:absolute;inset:0;padding:16px 20px;border-radius:inherit;background:inherit;display:flex;flex-direction:column;opacity:0;transform:translateY(8px);transition:opacity .16s,transform .16s;pointer-events:none}
 .dim:hover .peek-in,.dim:focus-visible .peek-in{opacity:1;transform:none}
 .dim:hover .face,.dim:focus-visible .face{opacity:0}
-.peek-in .ph{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.7px;text-transform:uppercase;font-weight:700;color:var(--muted);margin-bottom:4px}
+.peek-in .ph{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.7px;text-transform:uppercase;font-weight:700;color:var(--muted);margin-bottom:4px;margin-top:20px}
 .peek-in .pk{padding:6px 0;border-top:1px solid color-mix(in srgb,var(--tc) 20%,var(--line))}
 .peek-in .pk:first-of-type{border-top:0}
 .peek-in .pk-foot{margin-top:auto;border-top:0;padding-top:4px;color:var(--ink);display:flex;align-items:center;gap:6px}
