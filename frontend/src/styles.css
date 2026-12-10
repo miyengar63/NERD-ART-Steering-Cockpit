@@ -364,3 +364,14 @@ body.rx-ripple #app,body.rx-container #app,body.rx-flip #app{transform:scale(.98
 
 body{margin:0}
 @media(max-width:700px){.sheet{width:100vw}}
+
+
+/* Dynamic attention band only */
+.decs{gap:8px;margin-top:12px}
+.attention-item{width:100%;height:100%;display:flex;align-items:center;gap:9px;text-align:left;border:1px solid transparent;border-radius:12px;background:rgba(255,255,255,.12);color:inherit;padding:9px 12px}
+.attention-item:hover,.attention-item:focus-visible{background:rgba(255,255,255,.23);border-color:var(--signal)}
+.attention-item.bad{--signal:#ff9999}.attention-item.warn{--signal:#ffc766}
+.attention-item i{width:9px;height:9px;flex:none;border-radius:50%;background:var(--signal);opacity:1;margin:0}
+.attention-item span{flex:1;min-width:0}.attention-item strong,.attention-item small{display:block}.attention-item strong{font-size:12px}.attention-item small{font-size:12px;line-height:1.3;margin-top:3px;color:#f1eafa}.attention-item em{font-size:11px;font-style:normal;color:var(--signal)}
+.attention-clear{grid-column:1/-1;color:#b9f5df;padding:8px}
+.dim.attention-glow{outline:3px solid var(--tc);outline-offset:3px;box-shadow:0 0 24px color-mix(in srgb,var(--tc) 55%,transparent)}

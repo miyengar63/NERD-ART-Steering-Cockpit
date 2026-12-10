@@ -147,12 +147,15 @@ function cockpit(){
       '<div class="dim-mid"><div class="big">'+esc(d.big)+'</div><div class="lab">'+esc(d.label)+'</div></div>'+
       '<div class="dim-foot"><span>'+esc(d.foot)+'</span>'+sp+'</div></div>'+peekIn(d)+'</a>';
   }).join('');
-  var decs=DIMS.filter(function(d){return d.decision}).map(function(d){return '<li><a href="#'+d.id+'" data-link="'+d.id+'"><b>'+d.decision.n+'</b><span>'+esc(d.decision.t)+'</span><i aria-hidden="true">→</i></a></li>'}).join('');
+  var attention=DIMS.filter(function(d){return d.tone==='bad'||d.tone==='warn'}).sort(function(a,b){return (a.tone==='bad'?0:1)-(b.tone==='bad'?0:1)});
+  var decs=attention.map(function(d){var reason=d.decision?d.decision.t:d.label+': '+d.big+' · '+d.foot;return '<li><button type="button" class="attention-item '+d.tone+'" data-link="'+d.id+'" aria-label="Highlight '+esc(d.name)+'"><i aria-hidden="true"></i><span><strong>'+esc(d.name)+'</strong><small>'+esc(reason)+'</small></span><em>'+ (d.tone==='bad'?'Critical':'Watch')+'</em></button></li>'}).join('');
+  if(!decs)decs='<li class="attention-clear">All dimensions on track</li>';
+
   return '<header class="hero"><div class="crumbs">NERD ART / Product Management / Working proposal</div><h1>Executive Steering Cockpit</h1>'+
    /*'<p class="lede">Illustrative ART Sync start screen: six dimensions, visible trends and explicit management attention.<span class="tag-ill">Illustrative data</span></p>'+*/
    '<div class="health" aria-label="Overall status"><span class="hp g"><i></i>'+cnt.good+' on track</span><span class="hp w"><i></i>'+cnt.warn+' to watch</span><span class="hp b"><i></i>'+cnt.bad+' off track</span></div></header>'+
    '<section class="grid" aria-label="Six steering dimensions">'+cards+'</section>'+
-   '<section class="band" aria-labelledby="att"><h3 id="att">Management attention <span>/ Decisions required</span></h3><ol class="decs" style="list-style:none">'+decs+'</ol></section>'+
+   '<section class="band" aria-labelledby="att"><h3 id="att">Management attention <span>/ '+cnt.bad+' critical · '+cnt.warn+' watch</span></h3><ol class="decs" style="list-style:none">'+decs+'</ol></section>'+
    '<p class="hint">Hover a tile to peek inside. Click it, or press Enter, to open the details. </p>';
 }
 
@@ -319,20 +322,15 @@ window.addEventListener('hashchange',route);
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&byId((location.hash||'').replace('#',''))){location.hash='cockpit'}});
 
 
-/* hover / focus preview on cockpit cards; decision links highlight their card */
-app.addEventListener('mouseover',function(e){
-  var c=e.target.closest&&e.target.closest('.dim');
-  
-  var l=e.target.closest&&e.target.closest('[data-link]');
-  if(l){var t=app.querySelector('.dim[data-id="'+l.getAttribute('data-link')+'"]');if(t)t.classList.add('hl')}
-});
-app.addEventListener('mouseout',function(e){
-  var c=e.target.closest&&e.target.closest('.dim');
-  if(c&&!(e.relatedTarget&&c.contains(e.relatedTarget)))hidePeek();
-  var l=e.target.closest&&e.target.closest('[data-link]');
-  if(l){var t=app.querySelector('.dim.hl');if(t)t.classList.remove('hl')}
-});
-
+/* Attention items highlight only; never navigate. */
+var attentionTimer;
+function clearAttention(){app.querySelectorAll('.attention-glow').forEach(function(c){c.classList.remove('attention-glow')})}
+function highlightAttention(item,scroll){clearTimeout(attentionTimer);clearAttention();var c=cardOf(item.getAttribute('data-link'));if(!c)return;c.classList.add('attention-glow');if(scroll){c.scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'});attentionTimer=setTimeout(clearAttention,3000)}}
+app.addEventListener('mouseover',function(e){var l=e.target.closest('.attention-item');if(l&&!l.contains(e.relatedTarget))highlightAttention(l,false)});
+app.addEventListener('mouseout',function(e){var l=e.target.closest('.attention-item');if(l&&!l.contains(e.relatedTarget))clearAttention()});
+app.addEventListener('focusin',function(e){var l=e.target.closest('.attention-item');if(l)highlightAttention(l,false)});
+app.addEventListener('focusout',function(e){if(e.target.closest('.attention-item'))clearAttention()});
+app.addEventListener('click',function(e){var l=e.target.closest('.attention-item');if(l)highlightAttention(l,true)});
 
 document.addEventListener('click',function(e){
   var u=e.target.closest&&e.target.closest('[data-tpuc]'),s=e.target.closest&&e.target.closest('[data-tpsp]');
