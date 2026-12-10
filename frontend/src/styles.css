@@ -257,6 +257,106 @@ body.rx-ripple #app,body.rx-container #app,body.rx-flip #app{transform:scale(.98
 .ghost{will-change:left,top,width,height,transform}
 .ripple{position:fixed;border-radius:50%;pointer-events:none}
 
+/* Compact cockpit layout for laptop screens */
+@media (min-width: 1021px) and (max-height: 950px) {
+
+  .wrap {
+    padding-block: 10px 16px;
+  }
+
+  .hero {
+    padding: 18px 26px;
+    border-radius: 20px;
+  }
+
+  .hero h1 {
+    font-size: 30px;
+    margin-top: 8px;
+  }
+
+  .hero .lede {
+    font-size: 13px;
+    margin-top: 6px;
+  }
+
+  .health {
+    margin-top: 12px;
+    gap: 8px;
+  }
+
+  .hp {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+
+  .grid {
+    margin-top: 14px;
+    gap: 12px;
+  }
+
+  .dim {
+    min-height: 140px;
+    padding: 12px 16px;
+    border-radius: 16px;
+    gap: 8px;
+  }
+
+  .face {
+    gap: 8px;
+  }
+
+  .dim .ic {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .dim .ic svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .dim .big {
+    font-size: 34px;
+  }
+
+  .dim h2 {
+    font-size: 12px;
+  }
+
+  .dim-foot {
+    font-size: 12px;
+  }
+
+  .peek-in {
+    padding: 10px 14px;
+  }
+
+  .peek-in .pk {
+    padding: 4px 0;
+    font-size: 12px;
+  }
+
+  .band {
+    margin-top: 14px;
+    padding: 14px 18px;
+    border-radius: 18px;
+  }
+
+  .decs {
+    margin-top: 10px;
+    gap: 10px;
+  }
+
+  .decs a {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .hint {
+    margin-top: 8px;
+  }
+}
 
 
 
