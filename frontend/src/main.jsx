@@ -334,13 +334,29 @@ app.addEventListener('pointermove',function(e){
 document.addEventListener('keydown',function(e){
   if(e.key==='Tab'&&!isOpen&&!drawer.classList.contains('open'))app.classList.remove('pointer-mode');
 });
-/* Header status controls highlight matching cards without navigation. */
-app.addEventListener('click',function(e){
- var button=e.target.closest('button[data-tone]');if(!button)return;
- var active=button.getAttribute('aria-pressed')!=='true',tone=button.dataset.tone;
- app.querySelectorAll('button[data-tone]').forEach(function(b){b.setAttribute('aria-pressed',String(active&&b===button))});
- app.querySelectorAll('.dim').forEach(function(c){c.classList.toggle('attention-glow',active&&c.classList.contains('t-'+tone))});
+/* Header status highlights are temporary: hover in, hover out. */
+function highlightStatus(button){
+ var tone=button ? button.dataset.tone : null;
+ app.querySelectorAll('button[data-tone]').forEach(function(b){b.setAttribute('aria-pressed',String(b===button))});
+ app.querySelectorAll('.dim').forEach(function(c){c.classList.toggle('attention-glow',!!tone&&c.classList.contains('t-'+tone))});
+}
+app.addEventListener('pointerover',function(e){
+ var button=e.target.closest('button[data-tone]');
+ if(button&&e.pointerType!=='touch'&&!isOpen)highlightStatus(button);
 });
+app.addEventListener('pointerout',function(e){
+ var button=e.target.closest('button[data-tone]');
+ if(button&&(!e.relatedTarget||!button.contains(e.relatedTarget)))highlightStatus(null);
+});
+app.addEventListener('pointerleave',function(){highlightStatus(null)});
+app.addEventListener('focusin',function(e){
+ var button=e.target.closest('button[data-tone]');
+ if(button&&button.matches(':focus-visible')&&!isOpen)highlightStatus(button);
+});
+app.addEventListener('focusout',function(e){
+ if(e.target.closest('button[data-tone]'))highlightStatus(null);
+});
+window.addEventListener('blur',function(){highlightStatus(null)});
 
 document.addEventListener('click',function(e){
   var u=e.target.closest&&e.target.closest('[data-tpuc]'),s=e.target.closest&&e.target.closest('[data-tpsp]');
