@@ -335,3 +335,29 @@ body{margin:0}
 }
 #app.pointer-mode .dim.t-bad:focus-visible:not(:hover) {border-color:color-mix(in srgb,var(--bad) 65%,var(--line));}
 #app.pointer-mode .dim.attention-glow:focus-visible:not(:hover) {outline:3px solid var(--tc);outline-offset:2px;box-shadow:0 0 24px color-mix(in srgb,var(--tc) 55%,transparent);}
+
+.hero .hp {
+    padding: 4px 10px;
+    font-size: 11px;
+    gap: 6px;
+}
+
+.hero .hp i {
+    width: 7px;
+    height: 7px;
+}
+
+.health {
+    gap: 8px;
+}
+
+.dim .st {
+    font-size: 10px;
+    padding: 2px 7px;
+    gap: 4px;
+}
+
+.dim .st::before {
+    width: 5px;
+    height: 5px;
+}
