@@ -4,6 +4,7 @@ import './styles.css';
 /* ---------------- data ---------------- */
 var PI='26.4', ACTIVE_SPRINT='Sprint 3';
 var TARGETS={cycle:6.0,ratio:20,pred:85};
+// Existing dummy defect counts represent High, Critical and Blocker only; real severity filtering requires Jira data.
 var MOCK={
  'Shift Planning':{'Sprint 1':{s:[5,7,6,4,8,6],c:24,d:20,i:18,u:4},'Sprint 2':{s:[6,5,9,7,6,5],c:22,a:5,r:5,d:22,i:8,u:13},'Sprint 3':{s:[4,6,5,7,8,6],c:20,d:20,i:14,u:4},'Sprint 4':{s:[5,4,6,7,5,8],c:25,a:5,r:5,d:19,i:6,u:10}},
  'FEPLAS KPI Dashboard':{'Sprint 1':{s:[4,5,7,6,5],c:18,d:16,i:12,u:2},'Sprint 2':{s:[5,6,4,8,5],c:30,a:5,r:0,d:30,i:5,u:9},'Sprint 3':{s:[3,5,6,5,7],c:21,d:19,i:13,u:2},'Sprint 4':{s:[4,5,5,6,4],c:22,a:4,r:2,d:24,i:4,u:8}},
@@ -31,10 +32,10 @@ function predictability(r){return r.c?Math.min(100,r.d/r.c*100):0}
 function predTone(v){return v>=85&&v<=100?'good':v>=80&&v<85?'warn':v>100?'warn':'bad'}
 var KPI=[
  {k:'cycle',label:'Cycle time',better:'lower',target:TARGETS.cycle,unit:'days',dec:1,per:function(r){return r.cycle},agg:function(rs){var n=sum(rs,function(r){return r.n});return n?sum(rs,function(r){return r.cycle*r.n})/n:0}},
- {k:'ratio',label:'UAT Defect Leakage',better:'lower',target:TARGETS.ratio,unit:'%',dec:1,per:leakage,agg:function(rs){return leakage({i:sum(rs,function(r){return r.i}),u:sum(rs,function(r){return r.u})})}},
+ {k:'ratio',label:'UAT Defect Leakage',better:'lower',target:TARGETS.ratio,unit:'%',dec:1,per:function(r){return r.active?null:leakage(r)},agg:function(rs){rs=rs.filter(r=>!r.active);if(!rs.length)return null;return leakage({i:sum(rs,function(r){return r.i}),u:sum(rs,function(r){return r.u})})}},
  {k:'pred',label:'Sprint Predictability',better:'higher',target:TARGETS.pred,unit:'%',dec:0,per:predictability,agg:function(rs){rs=rs.filter(r=>!r.active);if(!rs.length)return null;return predictability({c:sum(rs,function(r){return r.c}),a:sum(rs,function(r){return r.a}),d:sum(rs,function(r){return r.d})})}}
 ];
-var meets=function(k,v){if(k.k==='pred')return v!==null&&predTone(v)==='good';var s=v;return k.better==='lower'?s<=k.target:s>=k.target};
+var meets=function(k,v){if(v===null)return false;if(k.k==='pred')return v!==null&&predTone(v)==='good';var s=v;return k.better==='lower'?s<=k.target:s>=k.target};
 
 /* Six dimensions. Values on the cards are taken from the working proposal; the rest is illustrative. */
 var PIS=['25.3','25.4','26.1','26.2','26.3','26.4'];
@@ -121,10 +122,11 @@ function chart(o){
     pts.forEach(function(p,i){var on=o.emph==='last'?i===n-1:(sel===i);out+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(on?6:3.5)+'" fill="'+(on?'var(--accent)':'var(--card)')+'" stroke="var(--accent)" stroke-width="2"/>';
       if(on||sel<0)out+='<text class="sel" x="'+p[0]+'" y="'+(p[1]-12)+'" text-anchor="middle" stroke="var(--card)" stroke-width="4" paint-order="stroke">'+f(o.series[0].v[i])+'</text>'});
   }else{
-    var m=o.series.length,bw=Math.min(24,(band-14)/m);
+    var m=o.series.length,bw=Math.min(m===1?38:24,(band-14)/m);
     o.series.forEach(function(s,si){s.v.forEach(function(v,i){
-      if(v==null)return; var visible=o.series.filter(function(q){return q.v[i]!=null}), count=visible.length, pos=visible.indexOf(s); var x=L+band*i+band/2-(count*bw+(count-1)*3)/2+pos*(bw+3),on=sel<0||sel===i,col=s.colors?s.colors[i]:s.color;
+      if(v==null){if(o.missing)out+='<text x="'+(L+band*i+band/2)+'" y="'+(T+ph/2)+'" text-anchor="middle">N/A</text><text x="'+(L+band*i+band/2)+'" y="'+(T+ph/2+14)+'" text-anchor="middle" style="font-size:9px">'+esc(o.missing)+'</text>';return;} var visible=o.series.filter(function(q){return q.v[i]!=null}), count=visible.length, pos=visible.indexOf(s); var x=L+band*i+band/2-(count*bw+(count-1)*3)/2+pos*(bw+3),on=sel<0||sel===i,col=s.colors?s.colors[i]:s.color;
       out+='<rect x="'+x+'" y="'+y(v)+'" width="'+bw+'" height="'+Math.max(0,y(0)-y(v))+'" rx="4" fill="'+col+'" opacity="'+(on?1:.3)+'"/><text class="sel" x="'+(x+bw/2)+'" y="'+(y(v)-5)+'" text-anchor="middle" opacity="'+(on?1:.3)+'">'+(s.tip?esc(s.tip[i]):v)+'</text>'})});
+    if(o.target!=null)out+='<line class="tgt" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(o.target)+'" y2="'+y(o.target)+'"/>';
   }
   return out+'</svg>';
 }
@@ -210,11 +212,11 @@ function teamBody(){
   var seg='<div class="tp-bar">'+piPicker()+sprintPicker()+'</div>';
   var data=KPI.map(function(k){var v=k.agg(scope);return{k:k,v:v,ok:meets(k,v)}});
   var on=data.filter(function(x){return x.ok}),off=data.filter(function(x){return x.v!==null&&!x.ok}),pending=data.filter(function(x){return x.v===null});
-  var text=pending.length?'Sprint predictability is pending sprint closure. '+(off.length?'Requires attention: '+off.map(x=>x.k.label).join(', ')+'.':''):off.length===0?'All KPIs are meeting their targets.':[on.length?'On target: '+on.map(function(x){return x.k.label}).join(', ')+'.':'','Requires attention: '+off.map(function(x){return x.k.label}).join(', ')+'.'].filter(Boolean).join(' ');
+  var text=pending.length?pending.map(x=>x.k.label+': '+(x.k.k==='ratio'?'awaiting UAT deployment':'awaiting sprint closure')).join('. ')+'. '+(off.length?'Requires attention: '+off.map(x=>x.k.label).join(', ')+'.':''):off.length===0?'All KPIs are meeting their targets.':[on.length?'On target: '+on.map(function(x){return x.k.label}).join(', ')+'.':'','Requires attention: '+off.map(function(x){return x.k.label}).join(', ')+'.'].filter(Boolean).join(' ');
   var sumry='<section class="card summary"><div><h3>Delivery summary · PI '+tp.pi+(idx>=0?' · '+SPR[idx]:'')+'</h3><p>'+esc(text)+'</p></div><span class="badge '+(off.length?'warn':'good')+'">'+on.length+' of '+(data.length-pending.length)+' KPIs on target</span></section>';
   var cards=data.map(function(x){
-    var k=x.k,series=(k.k==='pred'?rows.filter(r=>!r.active):rows).map(k.per),ref=idx<0?-1:idx,delta;
-    if(x.v===null)return '<article class="card kpi"><div class="kh"><span class="kt">'+k.label+'</span><span class="badge">Pending</span></div><div class="kv"><div class="kn">N/A</div></div><div class="kf"><span>Awaiting sprint closure</span><span>Target ≥ 85%</span></div></article>';
+    var k=x.k,series=((k.k==='pred'||k.k==='ratio')?rows.filter(r=>!r.active):rows).map(k.per),ref=idx<0?-1:idx,delta;
+    if(x.v===null)return '<article class="card kpi"><div class="kh"><span class="kt">'+k.label+'</span><span class="badge">Pending</span></div><div class="kv"><div class="kn">N/A</div></div><div class="kf"><span>'+(k.k==='ratio'?'Awaiting UAT deployment':'Awaiting sprint closure')+'</span><span>Target '+(k.k==='ratio'?'≤ '+TARGETS.ratio:'≥ '+TARGETS.pred)+'%</span></div></article>';
     if(idx<0)delta='<span>PI aggregate</span>';
     else if(idx===0)delta='<span>First sprint of the PI</span>';
     else{var dv=series[idx]-series[idx-1],good=k.better==='lower'?dv<=0:dv>=0;delta='<span><span class="d '+(good?'good':'bad')+'">'+(dv===0?'•':dv<0?'▼':'▲')+' '+fmt(Math.abs(dv),k.dec)+' '+(k.unit==='%'?'%':'d')+'</span> vs '+SPR[idx-1]+'</span>'}
@@ -223,15 +225,14 @@ function teamBody(){
   var within=function(r){return Number(leakage(r).toFixed(1))<=TARGETS.ratio};
   var c1='<article class="card panel"><h3>Cycle time</h3><p class="sub">Avg. days, Ready for Dev → Done</p><div class="lg"><span><i style="background:var(--accent)"></i>Cycle time</span><span><span class="tl"></span>Target 6.0 days</span></div>'+chart({type:'line',labels:labs,series:[{v:rows.map(function(r){return r.cycle})}],target:TARGETS.cycle,sel:idx,gid:'tp',fmt:function(v){return fmt(v,1)},aria:'Cycle time by sprint'})+'</article>';
   var pendingUat=function(r){return tp.pi===PI&&r.sprint===ACTIVE_SPRINT};
-  var c2='<article class="card panel"><h3>Defects</h3><p class="sub">INT vs UAT per sprint · active sprint: INT only, UAT pending</p><div class="lg"><span><i style="background:var(--bar-neutral)"></i>Lower / equal</span><span><i style="background:var(--bar-good)"></i>INT &gt; UAT</span><span><i style="background:var(--bar-warn)"></i>UAT &gt; INT</span></div>'+
-    chart({type:'bar',percent:true,fmt:v=>fmt(v,0)+'%',labels:labs,sel:idx,aria:'INT and UAT defects by sprint',series:[{v:rows.map(function(r){return pendingUat(r)?(r.i?100:0):leakage({i:r.u,u:r.i})}),tip:rows.map(function(r){return fmt(pendingUat(r)?(r.i?100:0):leakage({i:r.u,u:r.i}),0)+'%'}),colors:rows.map(function(r){return !pendingUat(r)&&r.i>r.u?'var(--bar-good)':'var(--bar-neutral)'})},{v:rows.map(function(r){return pendingUat(r)?null:leakage(r)}),tip:rows.map(function(r){return fmt(leakage(r),0)+'%'}),colors:rows.map(function(r){return r.u>r.i?'var(--bar-warn)':'var(--bar-neutral)'})}]})+'</article>';
+  var c2='<article class="card panel"><h3>UAT Defect Leakage</h3><p class="sub">UAT / (INT + UAT) · High, Critical and Blocker (illustrative counts)</p><div class="lg"><span><i style="background:var(--bar-good)"></i>On target</span><span><i style="background:var(--bar-warn)"></i>Off target</span><span><span class="tl"></span>Target '+TARGETS.ratio+'% (provisional)</span></div>'+chart({type:'bar',percent:true,target:TARGETS.ratio,missing:'Awaiting UAT',fmt:v=>fmt(v,0)+'%',labels:labs,sel:idx,aria:'UAT defect leakage by sprint',series:[{v:rows.map(r=>pendingUat(r)?null:leakage(r)),tip:rows.map(r=>fmt(leakage(r),1)+'%'),colors:rows.map(r=>leakage(r)<=TARGETS.ratio?'var(--bar-good)':'var(--bar-warn)')}]})+'</article>';
   var c3='<article class="card panel"><h3>Committed vs completed Story Points</h3><div class="lg"><span><i style="background:#4385d8"></i>Original</span><span><i style="background:#a36bd5"></i>Scope change (+/−)</span><span><i style="background:#64748b"></i>Total</span><span>Completed: <b style="color:var(--good)">≥85%</b> / <b style="color:var(--warn)">80–84%</b> / <b style="color:var(--bad)">&lt;80%</b></span></div>'+scopeChart(rows,idx)+'</article>';
   var tr=function(label,r,cls){var cy=r.n?(r.sd!==undefined?r.sd/r.n:r.cycle):0,ra=r.uatLeakage!==undefined?r.uatLeakage:leakage(r),pr=r.finalPred!==undefined?r.finalPred:predictability(r),co=r.finalCompletion!==undefined?r.finalCompletion:completion(r),a=r.a||0,removed=r.r||0;
     return '<tr class="'+cls+'"><td>'+label+'</td><td>'+fmt(cy,1)+' days</td><td>'+r.i+'</td><td>'+(pendingUat(r)?'':r.u)+'</td><td>'+(pendingUat(r)||ra===null?'':fmt(ra,0)+'%')+'</td><td>'+r.c+'</td><td>'+ (a||removed?'+'+a+' / −'+removed+' (net '+(a-removed>0?'+':'')+(a-removed)+' SP)':'—')+'</td><td>'+totalScope(r)+'</td><td>'+(r.active||r.d===null?'':r.d)+'</td><td>'+(r.active||co===null?'':fmt(co,0)+'%')+'</td><td>'+(r.active||pr===null?'':'<span class="rt '+predTone(pr)+'">'+fmt(pr,0)+'%</span>')+'</td></tr>'};
   var uatRows=rows.filter(function(r){return !pendingUat(r)});
   var closed=rows.filter(r=>!r.active),finalScope={c:sum(closed,r=>r.c),a:sum(closed,r=>r.a),r:sum(closed,r=>r.r),d:sum(closed,r=>r.d)};
   var tot={finalPred:closed.length?predictability(finalScope):null,finalCompletion:closed.length?completion(finalScope):null,uatLeakage:uatRows.length?leakage({i:sum(uatRows,function(r){return r.i}),u:sum(uatRows,function(r){return r.u})}):null,n:sum(rows,function(r){return r.n}),sd:sum(rows,function(r){return r.cycle*r.n}),i:sum(rows,function(r){return r.i}),u:sum(uatRows,function(r){return r.u}),c:sum(rows,function(r){return r.c}),a:sum(rows,function(r){return r.a}),r:sum(rows,function(r){return r.r}),d:closed.length?finalScope.d:null};
-  var table='<section class="card panel" style="margin-top:16px"><h3>Sprint details · Story Points</h3><p class="sub">Predictability = completed / planned SP, capped at 100%. Scope completion = completed / revised total. Scope change shows added and removed SP separately. UAT fields are blank for the active sprint; PI leakage, completed SP, scope completion and predictability use completed sprints only; planned and total SP include the active sprint.</p><div class="tw"><table><thead><tr><th>SPRINT</th><th>CYCLE TIME</th><th>INT DEFECTS</th><th>UAT DEFECTS</th><th>UAT DEFECT LEAKAGE</th><th>PLANNED SP</th><th>SCOPE CHANGE SP (+ / −)</th><th>TOTAL SP</th><th>COMPLETED SP</th><th>SCOPE COMPLETION</th><th>PREDICTABILITY</th></tr></thead><tbody>'+rows.map(function(r,i){return tr(r.sprint,r,i===idx?'sel':'')}).join('')+tr('PI '+tp.pi,tot,'tot')+'</tbody></table></div></section>';
+  var table='<section class="card panel" style="margin-top:16px"><h3>Sprint details · Story Points</h3><p class="sub">Predictability = completed / planned SP, capped at 100%. Scope completion = completed / revised total. Scope change shows added and removed SP separately. Defect counts are illustrative High, Critical and Blocker counts. UAT fields are blank for the active sprint; PI leakage, completed SP, scope completion and predictability use completed sprints only; planned and total SP include the active sprint.</p><div class="tw"><table><thead><tr><th>SPRINT</th><th>CYCLE TIME</th><th>INT DEFECTS</th><th>UAT DEFECTS</th><th>UAT DEFECT LEAKAGE</th><th>PLANNED SP</th><th>SCOPE CHANGE SP (+ / −)</th><th>TOTAL SP</th><th>COMPLETED SP</th><th>SCOPE COMPLETION</th><th>PREDICTABILITY</th></tr></thead><tbody>'+rows.map(function(r,i){return tr(r.sprint,r,i===idx?'sel':'')}).join('')+tr('PI '+tp.pi,tot,'tot')+'</tbody></table></div></section>';
   return tabs+seg+'<div class="tp-content">'+sumry+'<section class="kpis">'+cards+'</section><section class="charts pointer-off">'+c1+c2+c3+'</section>'+table+'</div>';
 }
 
